@@ -32,3 +32,5 @@ screenshots/
 *.swp
 .claude/
 CLAUDE.local.md
+/test/host/rstest
+/test/host/settest

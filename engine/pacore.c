@@ -2,6 +2,9 @@
 #include "pacore.h"
 #include "pakernel.h"
 
+/* the most phases (11025's, the largest of the 8000 and CD families) */
+#define PA_RS_MAXUP 320
+
 /* ---- resampling ------------------------------------------------------- */
 
 static int gcd(int a, int b)
@@ -36,6 +39,29 @@ int pa_rs_open(PaResampler *r, int inRate, int maxBlock)
 	r->down = inRate / g;
 	/* down >= up: input at 8000 a second or more (MP3's lowest is 8000) */
 	if (r->down < r->up) { r->up = 1; r->down = 1; }
+	else {
+		/* at most PA_RS_MAXUP phases, and a table no bigger than about
+		 * 11025's (up * taps is about up * inRate / 200) */
+		int cap = 3600000 / inRate;
+		if (cap > PA_RS_MAXUP) cap = PA_RS_MAXUP;
+		if (cap < 1) cap = 1;
+		if (r->up > cap) {
+			/* a rate outside the 8000 and CD families (a WAV at 22255): the
+			 * nearest ratio within that; the pitch is out by about 0.1% at most */
+			int u, dn, err, best = 1, bestDown = 0, bestErr = -1;
+			for (u = 1; u <= cap; u++) {
+				dn = (inRate * u + PA_OUT_RATE / 2) / PA_OUT_RATE;
+				if (dn < u) continue;
+				err = inRate * u - dn * PA_OUT_RATE;
+				if (err < 0) err = -err;
+				/* relative error err / dn, compared without division */
+				if (bestErr < 0 || err * bestDown < bestErr * dn) { best = u; bestDown = dn; bestErr = err; }
+		}
+		g = gcd(bestDown, best);
+		r->up = best / g;
+		r->down = bestDown / g;
+		}
+	}
 	half = (PA_KHALF * r->down + r->up - 1) / r->up;    /* input samples each side */
 	if (r->up == r->down) half = 1;
 	r->taps = 2 * half;
@@ -57,7 +83,11 @@ int pa_rs_open(PaResampler *r, int inRate, int maxBlock)
 		sum = 0;
 		for (j = 0; j < r->taps; j++) {
 			int d = (j - half + 1) * r->up - ph;
-			raw[j] = kernel_at((d * (PA_KSTEPS * 256)) / r->down);   /* (|d| < 10000: no overflow) */
+			/* d * PA_KSTEPS * 256 / down in two steps: d is about
+			 * PA_KHALF * down, so d * 65536 overflows from down 1639
+			 * (|d| * 256 stays small: down is at most 96000 * 320 / 8000) */
+			int q = (d * PA_KSTEPS) / r->down, rem = (d * PA_KSTEPS) % r->down;
+			raw[j] = kernel_at(q * 256 + (rem * 256) / r->down);
 			sum += raw[j];
 		}
 		for (j = 0; j < r->taps; j++)
@@ -340,4 +370,14 @@ int pa_id3v1_text(const unsigned char *t, char *title, char *artist, int cap)
 	v1_field(t + 3, 30, title, cap);
 	v1_field(t + 33, 30, artist, cap);
 	return title[0] || artist[0];
+}
+
+/* ---- the settings file ------------------------------------------------ */
+
+int pa_tbuf_ok(const unsigned *saved, const unsigned *cur)
+{
+	unsigned len = saved[0] & 0x0fffffff, max = saved[1];
+	if (max == 0) return len == 0;     /* 0.06's: no text, nothing read */
+	if ((saved[0] >> 28) != (cur[0] >> 28) || max != cur[1]) return 0;
+	return len <= max;
 }

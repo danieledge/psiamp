@@ -79,6 +79,16 @@ int pa_id3v2_len(const unsigned char *buf, int len);
 int pa_id3v2_text(const unsigned char *buf, int len, char *title, char *artist, int cap);
 int pa_id3v1_text(const unsigned char *tag128, char *title, char *artist, int cap);
 
+/* ---- the settings file ------------------------------------------------ */
+
+/* a TBuf read back from a file, as its first two words (the length with
+ * the descriptor type in the top 4 bits, then the maximum length), against
+ * the program's own (cur): 1 if its text may be copied. The type must be
+ * the same (with another, Copy() reads from wherever that type keeps its
+ * text), and so must the maximum length, unless that is 0 with no text
+ * (PsiAmp 0.06's file: nothing is read); the length within the maximum. */
+int pa_tbuf_ok(const unsigned *saved, const unsigned *cur);
+
 #ifdef __cplusplus
 }
 #endif

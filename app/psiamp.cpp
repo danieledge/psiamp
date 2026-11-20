@@ -350,9 +350,12 @@ void CPaAppUi::LoadSettings()
 	// or a choice that is not in its list panics later)
 	// (a file from 0.06 or before has the skin's maximum length 0 and no
 	// skin: its numbers are taken)
+	// (0.08) and the skin's descriptor type (the top 4 bits of its first
+	// word) must be a TBuf's: with another type Copy() reads from wherever
+	// the type says the text is (pa_tbuf_ok, tested on the PC)
 	if (f.Read(p) == KErrNone && p.Length() == sizeof(s) && s.iVersion == 1 &&
-		(s.iSkin.MaxLength() == iSet.iSkin.MaxLength() || s.iSkin.MaxLength() == 0) &&
-		s.iSkin.Length() <= s.iSkin.MaxLength() && s.iVisMode >= 0 && s.iVisMode <= 2)
+		pa_tbuf_ok((const unsigned*)&s.iSkin, (const unsigned*)&iSet.iSkin) &&
+		s.iVisMode >= 0 && s.iVisMode <= 2)
 		{
 		Mem::Copy(&iSet, &s, _FOFF(TPaSettings, iSkin));
 		iSet.iSkin.Copy(s.iSkin);
@@ -604,6 +607,12 @@ void CPaAppUi::OpenFileL(const TDesC& aFileName)
 		TRAPD(err, LoadListL(aFileName, EFalse));
 		if (err != KErrNone)
 			{
+			// (0.08) the part read is shown, but the selection is put in
+			// it (a later Del used the old list's place: E32USER-CBase 21)
+			// and it is not saved over the playlist kept on the disk
+			iListOk = EFalse;
+			iListWin->SetSelected(0);
+			iListWin->Compose();
 			iEikonEnv->InfoMsg(_L("Cannot read this playlist"));
 			return;
 			}
@@ -666,7 +675,14 @@ void CPaAppUi::PlayIndexL(TInt aIndex, TInt aStartMs)
 		return;
 		}
 	// a file that does not open: the next (each tried once)
-	for (TInt tries = 0; tries < n; tries++)
+	// (0.08) only the first that does not open is said and logged, then a
+	// count: a playlist of missing files gave a message and a log write
+	// for every one. And at most KPaMaxTries in a row are tried: each try
+	// opens a file on the card, so a long playlist of missing files held
+	// PsiAmp (and its keys) for minutes. Play goes on from the next one.
+	const TInt KPaMaxTries = 100;
+	TInt failed = 0;
+	for (TInt tries = 0; tries < n && tries < KPaMaxTries; tries++)
 		{
 		if (aIndex < 0 || aIndex >= n)
 			aIndex = 0;
@@ -678,6 +694,11 @@ void CPaAppUi::PlayIndexL(TInt aIndex, TInt aStartMs)
 			TBuf<128> t(iEngine->Title());
 			m.Format(_L("play \"%S\": %d kbps, %d kHz, %d ch, %d ms"), &t, iEngine->Kbps(), iEngine->Khz(), iEngine->Channels(), iEngine->DurationMs());
 			Log(m);
+			if (failed > 1)
+				{
+				m.Format(_L("%d files before it did not open"), failed);
+				Log(m);
+				}
 			iTitles->Delete(aIndex);
 			iTitles->InsertL(aIndex, iEngine->Title());
 			MarkPlayed(aIndex);
@@ -686,6 +707,14 @@ void CPaAppUi::PlayIndexL(TInt aIndex, TInt aStartMs)
 			iMain->Compose(ETrue);
 			StartTicks();
 			return;
+			}
+		if (failed++)
+			{
+			aIndex++;
+			aStartMs = 0;
+			if (aIndex >= n && !iSet.iRepeat)
+				break;
+			continue;
 			}
 		TBuf<128> m;
 		TParsePtrC p((*iList)[aIndex]);
@@ -710,6 +739,20 @@ void CPaAppUi::PlayIndexL(TInt aIndex, TInt aStartMs)
 		if (aIndex >= n && !iSet.iRepeat)
 			break;
 		}
+	if (failed > 1)
+		{
+		TBuf<64> m;
+		if (failed >= KPaMaxTries && failed < n)
+			m.Format(_L("%d files in a row did not open - stopped"), failed);
+		else
+			m.Format(_L("%d files did not open"), failed);
+		iEikonEnv->InfoMsg(m);
+		Log(m);
+		}
+	if (failed >= KPaMaxTries && failed < n && aIndex < n)
+		iCurrent = aIndex;                       // (the first not tried: Play goes on from it)
+	if (n)
+		iListWin->SetSelected(iCurrent);
 	iEngine->Close();
 	iMain->Compose(ETrue);
 	}
@@ -1520,6 +1563,8 @@ void CPaAppUi::HandleCommandL(TInt aCommand)
 			iEikonEnv->InfoMsg(_L("Nothing to remove"));
 			break;
 			}
+		if (i < 0 || i >= iList->Count())        // (0.08) a place in the list, whatever happened before
+			i = iList->Count() - 1;
 		if (i == iCurrent)
 			iEngine->Close();
 		iList->Delete(i);

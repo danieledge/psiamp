@@ -10,9 +10,16 @@ PsiAmp is part of [Coda](https://github.com/danieledge/PsiCoda), a new ROM for t
 - Draws **classic Winamp 2 skins** (`.wsz`), its own two (Coda and EPOC) built in.
 - Telephone-quality sound: that is all the netBook's sound driver offers (see *What you hear*).
 
-UID 0x01000AFA (the recogniser PsiAmp.mdl: 0x01000AFB). Version 0.07 (not released yet; the download is 0.04).
+UID 0x01000AFA (the recogniser PsiAmp.mdl: 0x01000AFB). Version 0.08 (not released yet; the download is 0.04).
 
 [![Download PsiAmp.sis](https://img.shields.io/badge/Download-PsiAmp.sis-2ea44f?logo=github)](dist/PsiAmp.sis)
+
+## What's new in 0.08
+
+- A WAV at a rate outside the usual ones (22,255 a second, say) plays cleanly: its sound was distorted and it took hundreds of KB of memory.
+- A playlist of files that are all missing says how many did not open, once, instead of a message for each; the log has the first and the count. At most 100 missing files in a row are tried at once (a long playlist of missing files held PsiAmp for minutes); Play goes on from the next.
+- A playlist that can only be read in part shows that part without leaving PsiAmp's playlist in a muddle, and is not saved over the playlist kept for next time.
+- A damaged PsiAmp.ini is ignored in one more way.
 
 ## What's new in 0.07
 
@@ -131,7 +138,7 @@ The C (Helix, `engine/`, zlib's inflate) is built with its own flags (`-march=ar
 
 ## Testing
 
-- **On the PC** (`test/host`): `make`, then `padec IN NATIVE.wav NETBOOK.wav [LINEAR8K.wav]` runs the decoder and the whole sound path. It matches ffmpeg's decoder to within 2 LSB at 44.1 kHz stereo 128k, 22.05 kHz mono and 48 kHz 192k. `python3 test/mkaudio.py OUT` makes the test sounds.
+- **On the PC** (`test/host`): `make`, then `padec IN NATIVE.wav NETBOOK.wav [LINEAR8K.wav]` runs the decoder and the whole sound path. It matches ffmpeg's decoder to within 2 LSB at 44.1 kHz stereo 128k, 22.05 kHz mono and 48 kHz 192k. `make rstest && ./rstest` checks the resampler at the rates a WAV may have (pitch, level, cleanness and table size); `make settest && ./settest` the check of a damaged PsiAmp.ini. `python3 test/mkaudio.py OUT` makes the test sounds.
 - **In the netBook emulator** ([psionEmulators](https://github.com/joehaines/psionEmulators), beside this checkout or at `$PSION_EMU`): `test/emu/mkimg.sh OUT` builds PsiAmp and a test image with the test sounds (it uses Coda's image builder, a psion-netbook checkout beside this one, or `$CODA`); `python3 test/emu/emu.py OUT/card.img SHOTS SCRIPT` runs a script of taps and keys and saves screenshots. The emulator's sound driver never completes a request after the first four, so PsiAmp plays on there timed by its own clock, silently.
 
 ## Credits & licences

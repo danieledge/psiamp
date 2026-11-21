@@ -90,7 +90,13 @@ private:
 		CEikLabel* l = (CEikLabel*)Control(EPaDlgAboutName);
 		l->SetTextL(name);
 		l->SetFont(iEikonEnv->TitleFont());
-		((CEikLabel*)Control(EPaDlgAboutCopy))->SetTextL(_L("\xa9 Dan Edge 2026 - part of Coda for the Psion netBook"));
+		// "part of Coda" only on Coda's netBook (its image has PsiBattHook.bin),
+		// as every bundled program's About (psion-core psiabout.h)
+		TEntry e;
+		TBool coda = iEikonEnv->FsSession().Entry(_L("Z:\\System\\Libs\\PsiBattHook.bin"), e) == KErrNone;
+		((CEikLabel*)Control(EPaDlgAboutCopy))->SetTextL(coda
+			? _L("\xa9 Dan Edge 2026 - part of Coda for the Psion netBook")
+			: _L("\xa9 Dan Edge 2026"));
 		// the RealNetworks Public Source License's object code notice
 		((CEikLabel*)Control(EPaDlgAboutHelix))->SetTextL(_L("Helix DNA Client technology included."));
 		((CEikLabel*)Control(EPaDlgAboutHelix2))->SetTextL(_L("Copyright \xa9 RealNetworks, Inc., 1995-2002. All rights reserved."));

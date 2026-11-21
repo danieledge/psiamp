@@ -1,4 +1,4 @@
-// (a copy of Coda's psisys/psihelp.h, kept the same in every Coda program: change both)
+// (one copy, kept the same in every Coda program: psion-netbook psisys/ is the master)
 // psihelp.h: Tools > Help on <program> (Shift+Ctrl+H) for Coda's own
 // programs (review R102): a topic list and a read-only text, as PsiMail's,
 // PsiTerm's and PsiLinux's Help, so that every Coda program has the same
@@ -7,7 +7,8 @@
 // what is not obvious.
 //
 //   static const TPsiHelpTopic KHelp[] = { { "Getting started", "..." }, ... };
-//   PsiHelpL(KHelp, sizeof(KHelp) / sizeof(KHelp[0]), _L("Help on PsiFiles"), R_PSI_HELP_DIALOG);
+//   PsiHelpL(KHelp, sizeof(KHelp) / sizeof(KHelp[0]), _L("Help on PsiFiles"), R_PSI_HELP_DIALOG,
+//            R_PSI_HELP_DIALOG_TALL);   // (the second on 480 lines: optional)
 //
 // In the text, '\n' starts a new paragraph; the topic's title is shown bold
 // at the top. ASCII only (the copyright sign and the like as in About).
@@ -18,6 +19,7 @@
 #include <eikdialg.h>
 #include <eikchlst.h>
 #include <eikrted.h>
+#include <eiksbfrm.h>
 #include <txtrich.h>
 #include <badesca.h>
 #include "psihelp.hrh"
@@ -62,6 +64,11 @@ inline void CPsiHelpDialog::PreLayoutDynInitL()
 		titles->AppendL(t);
 		}
 	CleanupStack::Pop();
+	// a scroll bar, shown when the topic is longer than the box (PsiPDF 0.09)
+	CEikRichTextEditor* ed = (CEikRichTextEditor*)Control(EPsiHelpText);
+	CEikScrollBarFrame* sb = ed->CreateScrollBarFrameL();
+	if (sb)
+		sb->SetScrollBarVisibilityL(CEikScrollBarFrame::EOff, CEikScrollBarFrame::EAuto);
 	CEikChoiceList* cl = (CEikChoiceList*)Control(EPsiHelpTopic);
 	cl->SetArrayL(titles);
 	iTopic = 0;
@@ -88,9 +95,9 @@ inline void CPsiHelpDialog::ShowTopicL(TInt aTopic)
 	cf.iFontSpec.iFontStyle.SetStrokeWeight(EStrokeWeightBold);
 	cm.SetAttrib(EAttFontStrokeWeight);
 	ed->RichText()->ApplyCharFormatL(cf, cm, 0, title.Length());
-	// (PsiAmp 0.09) the title 3 pixels lower: the box, sized by its lines,
-	// has the editor's 3-pixel margin at the bottom, where the top of the
-	// next line showed, cut through; now it ends on a whole line
+	// the title 3 pixels lower: the box, sized by its lines, has the
+	// editor's 3-pixel margin at the bottom, where the top of the next
+	// line showed, cut through; now it ends on a whole line (PsiAmp 0.09)
 	CParaFormat* pf = CParaFormat::NewLC();
 	TParaFormatMask pm;
 	pf->iSpaceBeforeInTwips = CEikonEnv::Static()->ScreenDevice()->VerticalPixelsToTwips(3);
@@ -114,9 +121,12 @@ inline void CPsiHelpDialog::HandleControlStateChangeL(TInt aControlId)
 	}
 
 // the dialog, run to its end
-inline void PsiHelpL(const TPsiHelpTopic* aTopics, TInt aCount, const TDesC& aTitle, TInt aResource)
+// (the tall resource, when given, on a screen of 400 lines or more)
+inline void PsiHelpL(const TPsiHelpTopic* aTopics, TInt aCount, const TDesC& aTitle, TInt aResource, TInt aTallResource = 0)
 	{
 	CEikDialog* d = new(ELeave) CPsiHelpDialog(aTopics, aCount, aTitle);
+	if (aTallResource && CEikonEnv::Static()->ScreenDevice()->SizeInPixels().iHeight >= 400)
+		aResource = aTallResource;
 	d->ExecuteLD(aResource);
 	}
 

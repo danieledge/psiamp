@@ -4,7 +4,7 @@
 &EN
 ; Two-digit versions: the EPOC installer compares
 ; major.minor only.
-#{"PsiAmp"},(0x01000AFA),0,12,0
+#{"PsiAmp"},(0x01000AFA),0,13,0
 "PsiAmp.app"-"!:\System\Apps\PsiAmp\PsiAmp.app"
 "PsiAmp.rsc"-"!:\System\Apps\PsiAmp\PsiAmp.rsc"
 "PsiAmp.aif"-"!:\System\Apps\PsiAmp\PsiAmp.aif"

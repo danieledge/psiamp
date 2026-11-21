@@ -136,7 +136,7 @@ Coda, the standard skin, is our own drawing (`pkg/mkskin.py`): the case, the LED
 | `engine/` | portable C, the same on the netBook and the PC: `pacore.c` (mono, resampling, A-law, the visualiser, WAV and ID3), `paskinc.c` (zip, BMP, the skin's text files), `pakernel.h` (the resampler's filter, from `mkkernel.py`) |
 | `helix/` | RealNetworks' Helix fixed-point MP3 decoder (RPSL; see *Credits & licences*), with our changes marked |
 | `rec/` | PsiAmp.mdl, the recogniser |
-| `pkg/` | `mkskin.py` (Coda and EPOC), `mkicon.py` and `aif8.py` (the icon and .aif in colour), `mksample.py` (the sample) and `Coda.mp3` (what it made), `psiamp.pkg` |
+| `pkg/` | `mkskin.py` (Coda and EPOC), `mkicon.py`, `codaicon.py` and `aif8.py` (the icon, in Coda's icon style, and the .aif in colour), `mksample.py` (the sample) and `Coda.mp3` (what it made), `psiamp.pkg` |
 | `test/` | `mkaudio.py` (test sounds, all synthesised), `mkskin2.py` (Amber, a test skin), `host/` (the decoder and sound path on the PC), `emu/` (the netBook emulator) |
 | `core/` | [psion-core](https://github.com/danieledge/psion-core), the submodule: zlib, the BX check, the .aif writer, the build image |
 

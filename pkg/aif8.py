@@ -1,6 +1,7 @@
 """aif8.py - a program's .aif in colour, as the netBook's own icons are:
 8 bits a pixel in EPOC's 256-colour palette (epoc256.py), each icon with a
-1-bit mask, and the kinds of file the program opens (its data types).
+1-bit mask, and the kinds of file the program opens (its data types). The
+bitmaps are codaicon.py's (0.13), compressed when that is smaller.
 
 psion-core's tools/icon/aif.py writes the captions, the UID checksum and
 grey bitmaps; the colour bitmaps and the data types are written here. The
@@ -15,45 +16,20 @@ import sys
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from epoc256 import PALETTE  # noqa: E402
-
-RGB = [(v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff) for v in PALETTE]
-
-
-def nearest(c):
-    r, g, b = c[:3]
-    return min(range(256), key=lambda i: (RGB[i][0] - r) ** 2 + (RGB[i][1] - g) ** 2 + (RGB[i][2] - b) ** 2)
-
-
-def bitmap8(img):
-    """CFbsBitmap::ExternalizeL, uncompressed, 8 bpp colour (EColor256)"""
-    w, h = img.size
-    stride = (w + 3) & ~3
-    cache = {}
-    data = bytearray()
-    for y in range(h):
-        row = bytearray(stride)
-        for x in range(w):
-            c = img.getpixel((x, y))
-            if c not in cache:
-                cache[c] = nearest(c)
-            row[x] = cache[c]
-        data += row
-    return struct.pack('<IIiiiiIIII', 40 + len(data), 40, w, h, 0, 0, 8, 1, 0, 0) + bytes(data)
-
+from codaicon import colour_bitmap, grey_bitmap  # noqa: E402  (0.13: the cube colours exactly, RLE when smaller)
 
 def write_aif(path, core, uid, captions, icons, datatypes=()):
     """captions: [(language, text)]; icons: [(RGB image, 1-bit mask)];
     datatypes: [(MIME type, priority)]; core: the psion-core checkout"""
     sys.path.insert(0, core + '/tools/icon')
-    from aif import bitmap_stream, des8, uid_checksum
+    from aif import des8, uid_checksum
     out = bytearray(20)
     cap_hdr, icon_hdr, dt_hdr = [], [], []
     for lang, text in captions:
         cap_hdr.append((len(out), lang)); out += des8(text)
     for img, mask in icons:
         icon_hdr.append((len(out), img.size[0]))
-        out += bitmap8(img) + bitmap_stream(mask)
+        out += colour_bitmap(img) + grey_bitmap(mask)
     for mime, prio in datatypes:
         dt_hdr.append((len(out), prio)); out += des8(mime)
     root = len(out)

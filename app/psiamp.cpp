@@ -26,6 +26,7 @@
 #include "psihelp.h"                 // Tools > Help on PsiAmp (Coda's Help dialog)
 #include "psisafe.h"                 // settings written beside, then put in place
 #include "psierr.h"                  // an error as words for a message
+#include "psimem.h"                  // (0.10) short of memory: core's words (trim, sleep)
 
 // the keys PsiAmp takes in every program (with Ctrl and Fn held, as Coda's
 // screenshot key, Ctrl+Fn+P): show or put away, play or pause, previous, next
@@ -201,6 +202,7 @@ CPaAppUi::~CPaAppUi()
 			(void)err;
 			}
 		}
+	PsiMemUnregister(iMemChunk, KUidPsiAmp.iUid);
 	ReleaseKeys();
 	if (iTicker)
 		iTicker->Cancel();
@@ -230,10 +232,14 @@ void CPaAppUi::ConstructL()
 	TTime now;
 	now.HomeTime();
 	iSeed = now.Int64();
-	iList = new(ELeave) CDesCArrayFlat(16);
-	iTitles = new(ELeave) CDesCArrayFlat(16);
+	// (0.10) grown 256 at a time: a long playlist grew both by 16, some
+	// hundreds of copies between the entries' own cells
+	iList = new(ELeave) CDesCArrayFlat(256);
+	iTitles = new(ELeave) CDesCArrayFlat(256);
 	iSkins = new(ELeave) CDesCArrayFlat(4);
 	LoadSettings();
+	TEntry diag;
+	iLogOn = iCoeEnv->FsSession().Entry(KPaDiagOn, diag) == KErrNone;
 	iEngine = CPaEngine::NewL(iCoeEnv->FsSession(), *this);
 	iEngine->SetVolume(iSet.iVolume);
 	// the skin: the one chosen, else Coda (beside the program). Only one is
@@ -300,6 +306,9 @@ void CPaAppUi::ConstructL()
 	iListWin->SetSelected(iCurrent);
 	iMain->Compose(ETrue);
 	iReady = ETrue;
+	// (0.10) on the memory watcher's list: PsiAmp takes "trim" and "sleep"
+	// (ProcessMessageL). Not there (an older Coda): nothing changes
+	PsiMemRegister(iMemChunk, KUidPsiAmp.iUid);
 	}
 
 // Started with no file (the Extras bar, the System screen's program list): no
@@ -316,14 +325,20 @@ TBool CPaAppUi::ProcessCommandParametersL(TApaCommand aCommand, TFileName& aDocu
 	return EFalse;
 	}
 
+// (0.10) only in Coda's debug mode (Control panel > Diagnostics, PsiDiag.on):
+// it was written on every machine, a line a track, 16 KB of C: for good
 void CPaAppUi::Log(const TDesC& aText)
 	{
+	if (!iLogOn)
+		return;
 	RFs& fs = iCoeEnv->FsSession();
-	fs.MkDirAll(KPaDir);
 	RFile f;
 	TInt err = f.Open(fs, KPaLog, EFileWrite | EFileShareAny);
-	if (err == KErrNotFound)
+	if (err == KErrNotFound || err == KErrPathNotFound)
+		{
+		fs.MkDirAll(KPaDir);
 		err = f.Create(fs, KPaLog, EFileWrite | EFileShareAny);
+		}
 	if (err != KErrNone)
 		return;
 	TInt size = 0;
@@ -600,17 +615,29 @@ void CPaAppUi::SaveListL(const TDesC& aM3u)
 		}
 	}
 
+// (0.10) written 4 KB at a time: it was one write a line, thousands for a
+// long list, as PsiAmp closed
 void CPaAppUi::WriteListL(RFile& aFile)
 	{
 	RFile& f = aFile;
-	User::LeaveIfError(f.Write(_L8("#EXTM3U\r\n")));
+	HBufC8* buf = HBufC8::NewLC(4096);
+	TPtr8 b = buf->Des();
+	b.Copy(_L8("#EXTM3U\r\n"));
 	for (TInt i = 0; i < iList->Count(); i++)
 		{
 		TBuf8<260> line;
 		line.Copy((*iList)[i]);
 		line.Append(_L8("\r\n"));
-		User::LeaveIfError(f.Write(line));
+		if (b.Length() + line.Length() > b.MaxLength())
+			{
+			User::LeaveIfError(f.Write(b));
+			b.Zero();
+			}
+		b.Append(line);
 		}
+	if (b.Length())
+		User::LeaveIfError(f.Write(b));
+	CleanupStack::PopAndDestroy();
 	User::LeaveIfError(f.Flush());
 	}
 
@@ -934,6 +961,7 @@ void CPaAppUi::SetVolume(TInt aPercent)
 
 void CPaAppUi::EngineChanged()
 	{
+	MemBusy();
 	if (iTicker)
 		StartTicks();
 	if (iMain)
@@ -1152,6 +1180,32 @@ void CPaAppUi::HandleForegroundEventL(TBool aForeground)
 	iMain->Compose(ETrue);
 	iListWin->Compose();
 	StartTicks();
+	}
+
+// (0.10) Short of memory (core/ssh/psimem.h): the program that watches the
+// free memory asks. Behind another program, "sleep" and "sleepnow" let go
+// of the skin and the windows' pictures (about 500 KB at double size) even
+// when PsiAmp is kept on top (it shows again when it is next brought to
+// the front); the music plays on. Stopped, the sound's buffers are already
+// given back (CPaEngine::Stop). Every word gives back the heap's free end.
+void CPaAppUi::ProcessMessageL(TUid aUid, const TDesC8& aParams)
+	{
+	if (aUid.iUid != KPsiMemMsgUid)
+		{
+		CEikAppUi::ProcessMessageL(aUid, aParams);
+		return;
+		}
+	TBool sleepNow = aParams == KPsiMemSleepNow;
+	if (iReady && !iInFront && (sleepNow || aParams == KPsiMemSleep))
+		LetGo();                             // (kept on top: its windows are hidden, and come back with it)
+	User::Heap().Compress();
+	if (sleepNow)
+		{
+		TBuf<32> why;
+		if (iInFront)
+			why.Copy(_L("it is in use"));
+		PsiMemAnswer(iCoeEnv->WsSession(), KUidPsiAmp.iUid, why.Length() ? KPsiMemCannot : KPsiMemSlept, why);
+		}
 	}
 
 // (0.07) behind other programs and not on top, nothing is seen: the skin
@@ -1505,7 +1559,37 @@ void CPaAppUi::DynInitMenuPaneL(TInt aMenuId, CEikMenuPane* aPane)
 		}
 	}
 
+// (0.10) while a command runs (a dialog up, a file being read) PsiAmp is
+// busy for the memory watcher: it is not put to sleep or closed then
 void CPaAppUi::HandleCommandL(TInt aCommand)
+	{
+	iCommands++;
+	MemBusy();
+	CleanupStack::PushL(TCleanupItem(CommandDone, this));
+	DoCommandL(aCommand);
+	CleanupStack::PopAndDestroy();
+	}
+
+void CPaAppUi::CommandDone(TAny* aSelf)
+	{
+	CPaAppUi* ui = (CPaAppUi*)aSelf;
+	ui->iCommands--;
+	ui->MemBusy();
+	}
+
+// (0.10) busy: a command running, or the music playing (closing PsiAmp
+// would stop it)
+void CPaAppUi::MemBusy()
+	{
+	TBool busy = iCommands > 0 || (iEngine && iEngine->State() == CPaEngine::EPlaying);
+	if (busy != iMemBusy)
+		{
+		iMemBusy = busy;
+		PsiMemBusy(iMemChunk, KUidPsiAmp.iUid, busy);
+		}
+	}
+
+void CPaAppUi::DoCommandL(TInt aCommand)
 	{
 	switch (aCommand)
 		{

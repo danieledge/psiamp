@@ -29,11 +29,12 @@
 #include "pacore.h"
 
 const TUid KUidPsiAmp = { 0x01000AFA };
-_LIT(KPaVersion, "0.09");
+_LIT(KPaVersion, "0.10");
 _LIT(KPaDir, "C:\\System\\Apps\\PsiAmp\\");
 _LIT(KPaIni, "C:\\System\\Apps\\PsiAmp\\PsiAmp.ini");
 _LIT(KPaListFile, "C:\\System\\Apps\\PsiAmp\\PsiAmp.m3u");
 _LIT(KPaLog, "C:\\System\\Apps\\PsiAmp\\PsiAmp.log");
+_LIT(KPaDiagOn, "C:\\System\\Data\\PsiDiag.on");   // (0.10) Coda's debug mode: the log only then
 _LIT(KPaSkinName, "Coda.wsz");                  // beside PsiAmp.app
 _LIT(KPaEpocName, "Epoc.wsz");                  // EPOC: in key colours, given the theme's (paskin.cpp)
 _LIT(KPaEpocSetting, "*EPOC");                  // TPaSettings::iSkin for it
@@ -86,6 +87,8 @@ public:
 private:
 	CPaEngine(RFs& aFs, MPaEngineObserver& aObserver);
 	void ConstructL();
+	TInt Ring();                                 // (0.10) the ring taken, if it is not
+	TInt Reopen();                               // (0.10) the file opened again after Stop
 	// CActive: a play request done
 	void RunL();
 	void DoCancel();
@@ -101,7 +104,7 @@ private:
 	void GoSilent();
 	void SafeCancel();
 public:
-	// the ring: A-law and the 16-bit sound for the visualiser, indexed by
+	// the ring: A-law (the visualiser reads it too), indexed by
 	// the sample's number from the track's start, modulo the size
 	enum { KRing = 32768, KAhead = 16000, KChunk = 2000, KDevBuffer = 8000 };
 private:
@@ -112,8 +115,7 @@ private:
 	TState iState;
 	TBuf<128> iTitle;
 	TInt iDurationMs, iKbps, iRate, iChans;
-	TUint8* iRingA;
-	TInt16* iRingS;
+	TUint8* iRingA;                              // (0.10) only from Play to Stop
 	TInt iWritten;                               // samples decoded (from the track's start)
 	TInt iSubmitted;                             // given to the device
 	TBool iEnded;                                // the file is decoded to its end
@@ -159,6 +161,8 @@ private:
 	friend class CPaEngine;
 	CPaDecoder(RFs& aFs) : iFs(aFs) {}
 	void Reset();
+	void Close();                                // (0.10) Reset, and the buffers given back
+	TInt Buffers();
 	TInt Fill();                                 // the input buffer topped up
 	TInt OpenMp3();
 	TInt OpenWav();
@@ -369,6 +373,9 @@ public:
 	void PlayIndexL(TInt aIndex, TInt aStartMs = 0);
 	void SetVolume(TInt aPercent);
 	void HandleCommandL(TInt aCommand);
+	void DoCommandL(TInt aCommand);
+	static void CommandDone(TAny* aSelf);
+	void MemBusy();                              // (0.10) PsiMemBusy as it is now
 	void MoveWindows(CCoeControl* aWin, const TPoint& aBy);
 	void ShowMenuL();
 	void PopupL(TInt aResource, const TPoint& aScreenPos);
@@ -391,6 +398,7 @@ private:
 	void DynInitMenuPaneL(TInt aMenuId, CEikMenuPane* aMenuPane);
 	void HandleWsEventL(const TWsEvent& aEvent, CCoeControl* aDestination);
 	void HandleForegroundEventL(TBool aForeground);
+	void ProcessMessageL(TUid aUid, const TDesC8& aParams);   // (0.10) short of memory (psimem.h)
 	TBool ProcessCommandParametersL(TApaCommand aCommand, TFileName& aDocumentName, const TDesC8& aTail);
 	void LoadSettings();
 	void SaveSettings();
@@ -448,6 +456,10 @@ private:
 	TBool iHidden;                               // (0.07) put away by the user: not kept on top until shown
 	TBool iListOk;                               // (0.07) the playlist was read whole (or made here): saved at the end
 	TBool iAway;                                 // (0.07) out of sight: the skin and the pictures let go
+	TBool iLogOn;                                // (0.10) PsiDiag.on at the start: PsiAmp.log written
+	RChunk iMemChunk;                            // (0.10) registered with the memory watcher (psimemlvl.h)
+	TInt iCommands;                              // (0.10) commands running (dialogs up)
+	TBool iMemBusy;                              // (0.10) what the watcher was last told
 	CPeriodic* iKeeper;                          // (0.07) while playing: the machine kept on, alarms watched
 	RAlarmServer iAlarms;
 	TBool iAlarmsOpen;

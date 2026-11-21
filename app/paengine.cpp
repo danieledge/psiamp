@@ -37,23 +37,41 @@
 // The decoder
 // ===========================================================================
 
+// (0.10) the buffers (15 KB) are taken when a file is opened and given back
+// when it is closed (Close): they were kept from PsiAmp's start to its end
 CPaDecoder* CPaDecoder::NewL(RFs& aFs)
 	{
-	CPaDecoder* d = new(ELeave) CPaDecoder(aFs);
-	CleanupStack::PushL(d);
-	d->iIn = (TUint8*)User::AllocL(KIn);
-	d->iPcm = (TInt16*)User::AllocL(1152 * 2 * 2);
-	d->iOut = (TInt16*)User::AllocL(1200 * 2);
-	CleanupStack::Pop();
-	return d;
+	return new(ELeave) CPaDecoder(aFs);
 	}
 
 CPaDecoder::~CPaDecoder()
+	{
+	Close();
+	}
+
+TInt CPaDecoder::Buffers()
+	{
+	if (!iIn)
+		iIn = (TUint8*)User::Alloc(KIn);
+	if (!iPcm)
+		iPcm = (TInt16*)User::Alloc(1152 * 2 * 2);
+	if (!iOut)
+		iOut = (TInt16*)User::Alloc(1200 * 2);
+	return iIn && iPcm && iOut ? KErrNone : KErrNoMemory;
+	}
+
+// (0.10) the file closed (it can be deleted or moved again, and the card is
+// no longer in use), Helix and the resampler let go (about 60 KB) and the
+// buffers given back. Its name is kept, for Reopen
+void CPaDecoder::Close()
 	{
 	Reset();
 	User::Free(iIn);
 	User::Free(iPcm);
 	User::Free(iOut);
+	iIn = NULL;
+	iPcm = NULL;
+	iOut = NULL;
 	}
 
 void CPaDecoder::Reset()
@@ -114,6 +132,8 @@ static void Latin1(TDes& aOut, const char* aIn)
 TInt CPaDecoder::Open(const TDesC& aName)
 	{
 	Reset();
+	if (Buffers() != KErrNone)
+		return KErrNoMemory;
 	TInt err = iFile.Open(iFs, aName, EFileRead | EFileShareReadersOnly);
 	if (err == KErrInUse)
 		err = iFile.Open(iFs, aName, EFileRead | EFileShareAny);
@@ -486,10 +506,9 @@ void CPaEngine::ConstructL()
 	{
 	CActiveScheduler::Add(this);
 	iDec = CPaDecoder::NewL(iFs);
-	iRingA = (TUint8*)User::AllocL(KRing);
-	iRingS = (TInt16*)User::AllocL(KRing * 2);
-	Mem::FillZ(iRingS, KRing * 2);
-	Mem::Fill(iRingA, KRing, TChar(KAlawSilence));
+	// (0.10) the ring is taken at Play and given back at Stop (Ring, Stop);
+	// the visualiser reads it too, so the second, 16-bit ring of 64 KB it
+	// had is gone
 	iTimer = CPeriodic::NewL(CActive::EPriorityStandard);
 	// the decoder: above the display's tick (EPriorityLow), so drawing never
 	// starves it; it stops by itself 2 s ahead of the device
@@ -504,7 +523,33 @@ CPaEngine::~CPaEngine()
 	delete iTimer;
 	delete iDec;
 	User::Free(iRingA);
-	User::Free(iRingS);
+	}
+
+TInt CPaEngine::Ring()
+	{
+	if (iRingA)
+		return KErrNone;
+	iRingA = (TUint8*)User::Alloc(KRing);
+	if (!iRingA)
+		return KErrNoMemory;
+	Mem::Fill(iRingA, KRing, TChar(KAlawSilence));
+	return KErrNone;
+	}
+
+// (0.10) the file opened again after Stop (which closes it), at its start
+TInt CPaEngine::Reopen()
+	{
+	if (!iOpen || iDec->iFileOpen)
+		return KErrNone;
+	TFileName name(iDec->iName);
+	TInt err = iDec->Open(name);
+	if (err != KErrNone)
+		{
+		iDec->Close();
+		return err;
+		}
+	Restart(0);
+	return KErrNone;
 	}
 
 TInt CPaEngine::OpenDevice()
@@ -608,7 +653,8 @@ TInt CPaEngine::Open(const TDesC& aName, TInt aStartMs)
 	TInt err = iDec->Open(aName);
 	if (err != KErrNone)
 		{
-		iDec->Seek(0);
+		// (0.10) closed: a file that would not open was left open
+		iDec->Close();
 		return err;
 		}
 	iOpen = ETrue;
@@ -649,6 +695,16 @@ void CPaEngine::Play()
 	{
 	if (!iOpen || iState == EPlaying)
 		return;
+	TInt rerr = Reopen();
+	if (rerr == KErrNone)
+		rerr = Ring();
+	if (rerr != KErrNone)
+		{
+		TBuf<64> m(_L("Cannot play - "));
+		m.Append(PsiErrWords(rerr));
+		iObserver.EngineMessage(m);
+		return;
+		}
 	if (iEnded && iSubmitted >= iWritten)
 		{
 		// played to the end: from the start
@@ -714,16 +770,18 @@ void CPaEngine::Stop()
 	iIdle->Cancel();
 	iState = EStopped;
 	if (iOpen)
-		{
-		iDec->Seek(0);
 		Restart(0);
-		}
+	// (0.10) stopped, nothing is held: the file closed, the decoder and
+	// its buffers let go, the ring given back (Play opens it all again)
+	iDec->Close();
+	User::Free(iRingA);
+	iRingA = NULL;
 	iObserver.EngineChanged();
 	}
 
 void CPaEngine::SeekMs(TInt aMs)
 	{
-	if (!iOpen)
+	if (!iOpen || Reopen() != KErrNone)
 		return;
 	TInt ms = iDec->Seek(aMs);
 	Restart(ms * 8);
@@ -870,12 +928,8 @@ TInt CPaEngine::DoDecodeStep()
 	TInt at = iWritten & (KRing - 1);
 	TInt first = Min(n, KRing - at);
 	pa_to_alaw(buf, first, iRingA + at, 256);
-	Mem::Copy(iRingS + at, buf, first * 2);
 	if (first < n)
-		{
 		pa_to_alaw(buf + first, n - first, iRingA, 256);
-		Mem::Copy(iRingS, buf + first, (n - first) * 2);
-		}
 	iWritten += n;
 	Feed();
 	return iWritten - iSubmitted < KAhead;
@@ -949,7 +1003,7 @@ void CPaEngine::Vis(TUint8* aBars, TUint8* aScope) const
 	for (TInt i = 0; i < 128; i++)
 		{
 		TInt k = heard - 128 + i;
-		s[i] = (k >= 0 && k >= iWritten - KRing) ? iRingS[k & (KRing - 1)] : 0;
+		s[i] = (iRingA && k >= 0 && k >= iWritten - KRing) ? (TInt16)pa_unalaw(iRingA[k & (KRing - 1)]) : 0;
 		}
 	if (aBars)
 		pa_vis_bars(s, aBars);

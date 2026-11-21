@@ -25,7 +25,10 @@ class CPaRecognizer : public CApaDataRecognizerType
 	{
 public:
 	CPaRecognizer() : CApaDataRecognizerType(KUidPaRec, ENormal) { iCountDataTypes = 4; }
-	TUint PreferredBufSize() { return 4096; }
+	// (0.10) two MP3 frames in a row: 1,441 bytes at most each, so 1,500
+	// (it was 4,096, and the largest of all recognisers' is what is read of
+	// every file the system looks at)
+	TUint PreferredBufSize() { return 1500; }
 	TDataType SupportedDataTypeL(TInt aIndex) const;
 private:
 	void DoRecognizeL(const TDesC& aName, const TDesC8& aBuffer);

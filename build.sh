@@ -78,7 +78,7 @@ python3 "$CORE/tools/v4bx.py" --check "$REL/psiamphx.lib"
 
 echo "== PsiAmp.app"
 D=$HERE/build/app; rm -rf "$D"; mkdir -p "$D"
-cp "$HERE"/app/* "$HERE"/engine/pacore.h "$HERE"/engine/paskinc.h "$HERE"/helix/pub/mp3dec.h "$HERE"/helix/pub/mp3common.h "$D/"
+cp "$HERE"/app/* "$HERE"/engine/pacore.h "$HERE"/engine/paskinc.h "$HERE"/helix/pub/mp3dec.h "$HERE"/helix/pub/mp3common.h "$CORE"/ssh/psimem.h "$CORE"/ssh/psimemlvl.h "$D/"
 link psiamp "$D"
 build psiamp psiamp psiamp.app app
 cp "$REL/psiamp.app" "$HERE/dist/PsiAmp.app"

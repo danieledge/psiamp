@@ -10,9 +10,16 @@ PsiAmp is part of [Coda](https://github.com/danieledge/PsiCoda), a new ROM for t
 - Draws **classic Winamp 2 skins** (`.wsz`), its own two (Coda and EPOC) built in.
 - Telephone-quality sound: that is all the netBook's sound driver offers (see *What you hear*).
 
-UID 0x01000AFA (the recogniser PsiAmp.mdl: 0x01000AFB). Version 0.09 (not released yet; the download is 0.04).
+UID 0x01000AFA (the recogniser PsiAmp.mdl: 0x01000AFB). Version 0.10 (not released yet; the download is 0.04).
 
 [![Download PsiAmp.sis](https://img.shields.io/badge/Download-PsiAmp.sis-2ea44f?logo=github)](dist/PsiAmp.sis)
+
+## What's new in 0.10
+
+- Stopped, PsiAmp holds next to nothing: the file is closed (it can be moved or deleted, and the card is free), and the decoder and the sound's buffers are let go until Play. It used about 175 KB more from its start to its end, playing or not.
+- When memory runs short, Coda can ask PsiAmp to let go of its skin and pictures while it is behind another program, even if it is kept on top; the music plays on.
+- PsiAmp.log is only written in Coda's debug mode (Control panel > Diagnostics).
+- Long playlists load and save faster.
 
 ## What's new in 0.09
 

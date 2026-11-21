@@ -17,7 +17,7 @@
 #   python3 pkg/mksample.py pkg/Coda.mp3              the sample made again (on a
 #                                                     PC with numpy and ffmpeg)
 #
-# The shared code (zlib, the BX check, the .aif writer) is psion-core, this
+# The shared code (zlib, psierr.h's error words, the BX check, the .aif writer) is psion-core, this
 # checkout's core/ submodule (PSION_CORE points elsewhere).
 set -e
 : "${PSION_SDK:?set PSION_SDK to your psion_cpp_sdk_linux directory}"
@@ -78,7 +78,7 @@ python3 "$CORE/tools/v4bx.py" --check "$REL/psiamphx.lib"
 
 echo "== PsiAmp.app"
 D=$HERE/build/app; rm -rf "$D"; mkdir -p "$D"
-cp "$HERE"/app/* "$HERE"/engine/pacore.h "$HERE"/engine/paskinc.h "$HERE"/helix/pub/mp3dec.h "$HERE"/helix/pub/mp3common.h "$CORE"/ssh/psimem.h "$CORE"/ssh/psimemlvl.h "$D/"
+cp "$HERE"/app/* "$HERE"/engine/pacore.h "$HERE"/engine/paskinc.h "$HERE"/helix/pub/mp3dec.h "$HERE"/helix/pub/mp3common.h "$CORE"/ssh/psimem.h "$CORE"/ssh/psimemlvl.h "$CORE"/ssh/psierr.h "$D/"
 link psiamp "$D"
 build psiamp psiamp psiamp.app app
 cp "$REL/psiamp.app" "$HERE/dist/PsiAmp.app"

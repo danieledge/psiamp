@@ -30,7 +30,7 @@
 #include <e32math.h>
 #include <eikenv.h>
 #include "psiamp.h"
-#include "psierr.h"                  // an error as words for a message
+#include "psierr.h"                  // an error as words for a message (0.12: psion-core's)
 #include "paskinc.h"
 
 // ===========================================================================
@@ -700,8 +700,8 @@ void CPaEngine::Play()
 		rerr = Ring();
 	if (rerr != KErrNone)
 		{
-		TBuf<64> m(_L("Cannot play - "));
-		m.Append(PsiErrWords(rerr));
+		TBuf<64> m(_L("Cannot play"));
+		PsiErrTail(m, rerr);
 		iObserver.EngineMessage(m);
 		return;
 		}
@@ -720,8 +720,8 @@ void CPaEngine::Play()
 			iObserver.EngineMessage(_L("Sound in use by another program"));
 		else
 			{
-			TBuf<64> m(_L("No sound - "));
-			m.Append(PsiErrWords(err));
+			TBuf<64> m(_L("No sound"));
+			PsiErrTail(m, err);
 			iObserver.EngineMessage(m);
 			m.Format(_L("sound device: not opened (%d)"), err);
 			iObserver.EngineLog(m);
@@ -867,8 +867,8 @@ void CPaEngine::RunL()
 		}
 	if (iStatus.Int() != KErrNone && iStatus.Int() != KErrCancel)
 		{
-		TBuf<64> m(_L("No sound - "));
-		m.Append(PsiErrWords(iStatus.Int()));
+		TBuf<64> m(_L("No sound"));
+		PsiErrTail(m, iStatus.Int());
 		iObserver.EngineMessage(m);
 		m.Format(_L("sound device: a play request ended %d"), iStatus.Int());
 		iObserver.EngineLog(m);

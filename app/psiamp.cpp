@@ -25,7 +25,7 @@
 #include "psiamp.h"
 #include "psihelp.h"                 // Tools > Help on PsiAmp (Coda's Help dialog)
 #include "psisafe.h"                 // settings written beside, then put in place
-#include "psierr.h"                  // an error as words for a message
+#include "psierr.h"                  // an error as words for a message (0.12: psion-core's, build.sh copies it)
 #include "psimem.h"                  // (0.10) short of memory: core's words (trim, sleep)
 
 // the keys PsiAmp takes in every program (with Ctrl and Fn held, as Coda's
@@ -783,8 +783,8 @@ void CPaAppUi::PlayIndexL(TInt aIndex, TInt aStartMs)
 			m.Format(_L("\"%S\" is not a file PsiAmp can play"), &nm);
 		else
 			{
-			m.Format(_L("Cannot open \"%S\" - "), &nm);
-			m.Append(PsiErrWords(err));
+			m.Format(_L("Cannot open \"%S\""), &nm);
+			PsiErrTail(m, err);             // (0.12: nothing after the name when the reason is not known)
 			}
 		iEikonEnv->InfoMsg(m);
 		TBuf<16> num;

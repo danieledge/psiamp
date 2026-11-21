@@ -776,6 +776,7 @@ void CPaEngine::Stop()
 	iDec->Close();
 	User::Free(iRingA);
 	iRingA = NULL;
+	User::Heap().Compress();             // (an ER5 heap never gives back by itself)
 	iObserver.EngineChanged();
 	}
 

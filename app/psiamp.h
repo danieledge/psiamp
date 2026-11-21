@@ -29,7 +29,7 @@
 #include "pacore.h"
 
 const TUid KUidPsiAmp = { 0x01000AFA };
-_LIT(KPaVersion, "0.08");
+_LIT(KPaVersion, "0.09");
 _LIT(KPaDir, "C:\\System\\Apps\\PsiAmp\\");
 _LIT(KPaIni, "C:\\System\\Apps\\PsiAmp\\PsiAmp.ini");
 _LIT(KPaListFile, "C:\\System\\Apps\\PsiAmp\\PsiAmp.m3u");
@@ -343,6 +343,13 @@ struct TPaSettings
 	TBuf<128> iSkin;              // the .wsz in use ("": Coda)
 	};
 
+// (0.09) iSpare[0]: the visualiser's kind (0 spectrum, 1 oscilloscope)
+// while View > Show visualiser has it off (iVisMode 2), so Preferences
+// chooses the kind and the View menu only turns it on or off
+const TInt KPaSpareVisKind = 0;
+inline TInt PaVisKind(const TPaSettings& aSet)
+	{ return aSet.iVisMode == 0 || aSet.iVisMode == 1 ? aSet.iVisMode : aSet.iSpare[KPaSpareVisKind] == 1 ? 1 : 0; }
+
 class CPaAppUi : public CEikAppUi, public MPaEngineObserver
 	{
 public:
@@ -353,6 +360,8 @@ public:
 	const CPaSkin& Skin() const { return *iSkin; }
 	TPaSettings& Settings() { return iSet; }
 	TInt Scale() const { return iSet.iDouble ? 2 : 1; }
+	// (0.09) Coda or EPOC, PsiAmp's own skins: they have no EQ or balance
+	TBool OwnSkin() const { return iSet.iSkin.Length() == 0 || iSet.iSkin == KPaEpocSetting; }
 	TInt Count() const { return iList->Count(); }
 	TPtrC Entry(TInt aIndex) const { return (*iList)[aIndex]; }
 	void EntryName(TInt aIndex, TDes& aName) const;

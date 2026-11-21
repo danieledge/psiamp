@@ -117,8 +117,8 @@ RESOURCE MENU_PANE r_pa_skin_menu
 	{
 	items=
 		{
-		MENU_ITEM { command=EPaCmdSkinStandard; txt="Coda (standard)"; flags=EEikMenuItemRadioStart; },
-		MENU_ITEM { command=EPaCmdSkinEpoc; txt="EPOC (the theme's colours)"; flags=EEikMenuItemRadioEnd; },
+		MENU_ITEM { command=EPaCmdSkinStandard; txt="Coda"; flags=EEikMenuItemRadioStart; },
+		MENU_ITEM { command=EPaCmdSkinEpoc; txt="EPOC colours"; flags=EEikMenuItemRadioEnd; },
 		MENU_ITEM { command=EPaCmdSkinOther; txt="Other skin"<KEllipsis>; }
 		};
 	}
@@ -127,9 +127,10 @@ RESOURCE MENU_PANE r_pa_play_menu
 	{
 	items=
 		{
-		MENU_ITEM { command=EPaCmdPlay; txt="Play"; },
-		MENU_ITEM { command=EPaCmdPause; txt="Pause"; },
-		MENU_ITEM { command=EPaCmdStop; txt="Stop"; flags=EEikMenuItemSeparatorAfter; },
+		// (0.09) the player's own keys in the right-hand column
+		MENU_ITEM { command=EPaCmdPlay; txt="Play"; extratxt="X"; },
+		MENU_ITEM { command=EPaCmdPause; txt="Pause"; extratxt="C"; },
+		MENU_ITEM { command=EPaCmdStop; txt="Stop"; extratxt="V"; flags=EEikMenuItemSeparatorAfter; },
 		MENU_ITEM { command=EPaCmdPrev; txt="Previous track"; },
 		MENU_ITEM { command=EPaCmdNext; txt="Next track"; },
 		MENU_ITEM { command=EPaCmdGoTo; txt="Go to time"<KEllipsis>; flags=EEikMenuItemSeparatorAfter; },
@@ -205,7 +206,20 @@ RESOURCE DIALOG r_pa_goto_dialog
 	items=
 		{
 		DLG_LINE { type=EEikCtDurationEditor; prompt="Time"; id=EPaDlgTime;
-			control=DURATION_EDITOR { minDuration=DURATION { seconds=0; }; maxDuration=DURATION { seconds=59; }; flags=0; }; trailer="hh:mm:ss"; }
+			control=DURATION_EDITOR { minDuration=DURATION { seconds=0; }; maxDuration=DURATION { seconds=35999; }; flags=0; }; }
+		};
+	}
+
+// (0.09) a track under an hour: minutes and seconds only
+RESOURCE DIALOG r_pa_goto_short_dialog
+	{
+	title="Go to time";
+	flags=EEikDialogFlagWait;
+	buttons=R_EIK_BUTTONS_CANCEL_OK;
+	items=
+		{
+		DLG_LINE { type=EEikCtDurationEditor; prompt="Time"; id=EPaDlgTime;
+			control=DURATION_EDITOR { minDuration=DURATION { seconds=0; }; maxDuration=DURATION { seconds=3599; }; flags=EEikTimeWithoutHoursField; }; }
 		};
 	}
 
@@ -216,24 +230,26 @@ RESOURCE DIALOG r_pa_prefs_dialog
 	buttons=R_EIK_BUTTONS_CANCEL_OK;
 	items=
 		{
-		DLG_LINE { type=EEikCtChoiceList; prompt="Keys"; id=EPaDlgKeys;
-			control=CHOICELIST { array_id=r_pa_offon; maxdisplaychar=16; }; },
+		// (0.09) a tick box, with a note that says what the keys do;
+		// the visualiser's kind here, on or off in View > Show visualiser
+		DLG_LINE { type=EEikCtCheckBox; prompt="Keys in other programs"; id=EPaDlgKeys; },
 		DLG_LINE { type=EEikCtLabel; id=EPaDlgKeysNote;
-			control=LABEL { standard_font=EEikLabelFontAnnotation; reserve_length=40; txt="In other programs: Ctrl+Fn+A, X, Z, B"; }; },
+			control=LABEL { horiz_align=EEikLabelAlignHLeft; standard_font=EEikLabelFontAnnotation; reserve_length=72; txt="Ctrl+Fn+A shows PsiAmp, X plays or pauses, Z & B change track"; }; },
 		DLG_LINE { type=EEikCtChoiceList; prompt="Visualiser"; id=EPaDlgVis;
 			control=CHOICELIST { array_id=r_pa_vis_modes; maxdisplaychar=16; }; },
-		DLG_LINE { type=EEikCtChoiceList; prompt="Time"; id=EPaDlgTimeShown;
+		DLG_LINE { type=EEikCtChoiceList; prompt="Time shown"; id=EPaDlgTimeShown;
 			control=CHOICELIST { array_id=r_pa_time_modes; maxdisplaychar=16; }; }
 		};
 	}
 
-RESOURCE ARRAY r_pa_offon { items= { LBUF { txt="Off"; }, LBUF { txt="On"; } }; }
-RESOURCE ARRAY r_pa_vis_modes { items= { LBUF { txt="Spectrum"; }, LBUF { txt="Oscilloscope"; }, LBUF { txt="Off"; } }; }
+RESOURCE ARRAY r_pa_vis_modes { items= { LBUF { txt="Spectrum"; }, LBUF { txt="Oscilloscope"; } }; }
 RESOURCE ARRAY r_pa_time_modes { items= { LBUF { txt="Elapsed"; }, LBUF { txt="Remaining"; } }; }
 
-// Tools > About PsiAmp. The version, the copyright sign (0xa9 in the
-// Psion's fonts), Helix's notice and where the source is (its licence asks
-// for both in the About box) are set at run time.
+// Tools > About PsiAmp: Coda's About, the same in every Coda program (name
+// and version, what it is, the copyright, the coffee line), then Helix's
+// notice and where the source is (its licence asks for both in the About
+// box). Left-aligned, a fixed width (CPaAboutDialog). The version and the
+// copyright sign (0xa9 in the Psion's fonts) are set at run time.
 RESOURCE DIALOG r_pa_about_dialog
 	{
 	title="About PsiAmp";
@@ -241,23 +257,25 @@ RESOURCE DIALOG r_pa_about_dialog
 	buttons=R_EIK_BUTTONS_CONTINUE;
 	items=
 		{
-		DLG_LINE { type=EEikCtLabel; id=EPaDlgAboutName; control=LABEL { standard_font=EEikLabelFontLegend; reserve_length=20; txt="PsiAmp"; }; },
-		DLG_LINE { type=EEikCtLabel; id=EPaDlgAboutText; control=LABEL { txt="MP3 and WAV player, with skins"; }; },
-		DLG_LINE { type=EEikCtLabel; id=EPaDlgAboutCopy; control=LABEL { standard_font=EEikLabelFontAnnotation; reserve_length=44; txt="-"; }; },
-		DLG_LINE { type=EEikCtLabel; id=EPaDlgAboutHelix; control=LABEL { standard_font=EEikLabelFontAnnotation; reserve_length=44; txt="-"; }; },
-		DLG_LINE { type=EEikCtLabel; id=EPaDlgAboutHelix2; control=LABEL { standard_font=EEikLabelFontAnnotation; reserve_length=66; txt="-"; }; },
-		DLG_LINE { type=EEikCtLabel; id=EPaDlgAboutSource; control=LABEL { standard_font=EEikLabelFontAnnotation; reserve_length=60; txt="-"; }; },
-		DLG_LINE { type=EEikCtLabel; id=EPaDlgAboutSource2; control=LABEL { standard_font=EEikLabelFontAnnotation; reserve_length=40; txt="-"; }; },
-		DLG_LINE { type=EEikCtLabel; control=LABEL { standard_font=EEikLabelFontAnnotation; txt="Support: buymeacoffee.com/danedge"; }; }
+		DLG_LINE { type=EEikCtLabel; id=EPaDlgAboutName; control=LABEL { horiz_align=EEikLabelAlignHLeft; reserve_length=20; txt="PsiAmp"; }; },
+		DLG_LINE { type=EEikCtLabel; id=EPaDlgAboutText; control=LABEL { horiz_align=EEikLabelAlignHLeft; txt="Music player for MP3 and WAV files"; }; },
+		DLG_LINE { type=EEikCtLabel; id=EPaDlgAboutCopy; control=LABEL { horiz_align=EEikLabelAlignHLeft; reserve_length=60; txt="-"; }; },
+		DLG_LINE { type=EEikCtLabel; control=LABEL { horiz_align=EEikLabelAlignHLeft; standard_font=EEikLabelFontAnnotation; txt="Buy me a coffee: buymeacoffee.com/danedge"; }; },
+		DLG_LINE { type=EEikCtLabel; id=EPaDlgAboutHelix; control=LABEL { horiz_align=EEikLabelAlignHLeft; standard_font=EEikLabelFontAnnotation; reserve_length=44; txt="-"; }; },
+		DLG_LINE { type=EEikCtLabel; id=EPaDlgAboutHelix2; control=LABEL { horiz_align=EEikLabelAlignHLeft; standard_font=EEikLabelFontAnnotation; reserve_length=66; txt="-"; }; },
+		DLG_LINE { type=EEikCtLabel; id=EPaDlgAboutSource; control=LABEL { horiz_align=EEikLabelAlignHLeft; standard_font=EEikLabelFontAnnotation; reserve_length=60; txt="-"; }; }
 		};
 	}
 
 RESOURCE TBUF r_pa_open_title { buf="Open file"; }
-RESOURCE TBUF r_pa_open_folder_title { buf="Open folder - choose a file in it"; }
+RESOURCE TBUF r_pa_open_folder_title { buf="Open the folder of a file"; }
 RESOURCE TBUF r_pa_add_title { buf="Add file"; }
-RESOURCE TBUF r_pa_add_folder_title { buf="Add folder - choose a file in it"; }
+RESOURCE TBUF r_pa_add_folder_title { buf="Add the folder of a file"; }
 RESOURCE TBUF r_pa_skin_title { buf="Open skin"; }
 RESOURCE TBUF r_pa_save_title { buf="Save playlist"; }
 
-// Tools > Help on PsiAmp (Shift+Ctrl+H): the topics are in psiamp.cpp
+// Tools > Help on PsiAmp (Shift+Ctrl+H): the topics are in psiamp.cpp.
+// PsiAmp runs on the netBook only: 12 whole lines of the Help's text
+#define PSIHELP_LINES 12
+#define PSIHELP_HEIGHT 204
 #include "psihelp.rssi"

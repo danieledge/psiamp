@@ -6,6 +6,7 @@
 #include <coemain.h>
 #include <eikenv.h>
 #include <eikappui.h>
+#include <eikcmds.hrh>
 #include <psiamp.rsg>
 #include "psiamp.h"
 
@@ -86,7 +87,7 @@ void CPaMainWin::ComposeTitle()
 	CPaEngine& e = iUi.Engine();
 	TBuf<160> t;
 	if (iUi.Count() == 0)
-		t = _L("PsiAmp - no files: Ctrl+O opens one");
+		t = _L("No files - Ctrl+O opens one");
 	else
 		{
 		TBuf<128> name;
@@ -152,12 +153,17 @@ void CPaMainWin::Compose(TBool aAll)
 		const TPaSheet& sr = sk.Sheet(CPaSkin::EShufRep);
 		iFace.Put(sr, 28, (set.iShuffle ? 30 : 0) + (iPressed == EHitShuffle ? 15 : 0), 47, 15, 164, 89);
 		iFace.Put(sr, 0, (set.iRepeat ? 30 : 0) + (iPressed == EHitRepeat ? 15 : 0), 28, 15, 210, 89);
-		iFace.Put(sr, iPressed == EHitEq ? 46 : 0, 61, 23, 12, 219, 58);
+		if (!iUi.OwnSkin())
+			iFace.Put(sr, iPressed == EHitEq ? 46 : 0, 61, 23, 12, 219, 58);
 		iFace.Put(sr, iPressed == EHitPl ? 69 : 23, set.iPlaylist ? 73 : 61, 23, 12, 242, 58);
 		// the balance: its middle (the netBook has one speaker)
-		const TPaSheet& bal = sk.Sheet(CPaSkin::EBalance);
-		iFace.Put(bal, 9, 0, 38, 13, 177, 57);
-		iFace.Put(bal, 15, 422, 14, 11, 177 + 12, 58);
+		// (0.09) a .wsz's only: PsiAmp's own skins leave it out
+		if (!iUi.OwnSkin())
+			{
+			const TPaSheet& bal = sk.Sheet(CPaSkin::EBalance);
+			iFace.Put(bal, 9, 0, 38, 13, 177, 57);
+			iFace.Put(bal, 15, 422, 14, 11, 177 + 12, 58);
+			}
 		// mono or stereo, the bitrate and rate
 		const TPaSheet& ms = sk.Sheet(CPaSkin::EMonoSter);
 		TBool open = e.IsOpen();
@@ -323,9 +329,9 @@ void CPaMainWin::Draw(const TRect& aRect) const
 		TInt h = f->HeightInPixels() + 4;
 		TRect line(r.iTl.iX + 8, r.iTl.iY + r.Height() / 2 - h, r.iBr.iX - 8, r.iTl.iY + r.Height() / 2);
 		gc.SetBrushStyle(CGraphicsContext::ENullBrush);
-		gc.DrawText(_L("PsiAmp's skin is missing"), line, f->AscentInPixels() + 2, CGraphicsContext::ECenter);
+		gc.DrawText(_L("Part of PsiAmp is missing"), line, f->AscentInPixels() + 2, CGraphicsContext::ECenter);
 		line.Move(0, h);
-		gc.DrawText(_L("Install PsiAmp again - Menu for its commands"), line, f->AscentInPixels() + 2, CGraphicsContext::ECenter);
+		gc.DrawText(_L("Install PsiAmp again - Menu has its commands"), line, f->AscentInPixels() + 2, CGraphicsContext::ECenter);
 		gc.DiscardFont();
 		return;
 		}
@@ -335,8 +341,11 @@ void CPaMainWin::Draw(const TRect& aRect) const
 
 TInt CPaMainWin::HitButton(const TPoint& aFace) const
 	{
+	// (0.09) PsiAmp's own skins have no EQ button or balance: their places
+	// are the case's
+	TBool own = iUi.OwnSkin();
 	for (TInt i = 0; i < EHitCount; i++)
-		if (PlaceRect(i).Contains(aFace))
+		if (PlaceRect(i).Contains(aFace) && !(own && (i == EHitEq || i == EHitBalance)))
 			return i;
 	return -1;
 	}
@@ -439,7 +448,7 @@ void CPaMainWin::HandlePointerEventL(const TPointerEvent& aPointerEvent)
 			case EHitOptions: iUi.ShowMenuL(); break;
 			case EHitMinimise: iUi.HideL(); break;
 			case EHitShade: iUi.HandleCommandL(EPaCmdDouble); break;
-			case EHitClose: iUi.HideL(); break;
+			case EHitClose: iUi.HandleCommandL(EEikCmdExit); break;   // (0.09) x ends it, as File > Close
 			case EHitAbout: iUi.HandleCommandL(EPaCmdAbout); break;
 				}
 			}
@@ -703,7 +712,7 @@ void CPaListWin::Draw(const TRect& /*aRect*/) const
 		gc.SetBrushStyle(CGraphicsContext::ENullBrush);
 		gc.SetPenStyle(CGraphicsContext::ESolidPen);
 		gc.SetPenColor(sk.ListRgb(0));
-		gc.DrawText(_L("No files - ADD or Ctrl+O"), TRect(tr.iTl.iX + 2, tr.iTl.iY, tr.iBr.iX, tr.iTl.iY + rh), iFont->AscentInPixels() + 1, CGraphicsContext::ELeft);
+		gc.DrawText(_L("No files - Ctrl+O opens one"), TRect(tr.iTl.iX + 2, tr.iTl.iY, tr.iBr.iX, tr.iTl.iY + rh), iFont->AscentInPixels() + 1, CGraphicsContext::ELeft);
 		}
 	gc.CancelClippingRect();
 	gc.DiscardFont();
@@ -758,7 +767,14 @@ void CPaListWin::HandlePointerEventL(const TPointerEvent& aPointerEvent)
 				{
 				if (bx >= 14 && bx < 37) iUi.PopupL(R_PA_ADD_POPUP, at);
 				else if (bx >= 43 && bx < 66) iUi.PopupL(R_PA_REM_POPUP, at);
-				else if (bx >= 72 && bx < 95) iUi.PopupL(R_PA_SEL_POPUP, at);
+				// (0.09) PsiAmp's own skins call it PLAY: it plays the file chosen
+				else if (bx >= 72 && bx < 95)
+					{
+					if (iUi.OwnSkin())
+						iUi.HandleCommandL(EPaCmdPlaySelected);
+					else
+						iUi.PopupL(R_PA_SEL_POPUP, at);
+					}
 				else if (bx >= 101 && bx < 124) iUi.PopupL(R_PA_MISC_POPUP, at);
 				else if (bx >= w - 44 && bx < w - 21) iUi.PopupL(R_PA_LIST_POPUP, at);
 				}

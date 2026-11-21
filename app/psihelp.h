@@ -88,6 +88,15 @@ inline void CPsiHelpDialog::ShowTopicL(TInt aTopic)
 	cf.iFontSpec.iFontStyle.SetStrokeWeight(EStrokeWeightBold);
 	cm.SetAttrib(EAttFontStrokeWeight);
 	ed->RichText()->ApplyCharFormatL(cf, cm, 0, title.Length());
+	// (PsiAmp 0.09) the title 3 pixels lower: the box, sized by its lines,
+	// has the editor's 3-pixel margin at the bottom, where the top of the
+	// next line showed, cut through; now it ends on a whole line
+	CParaFormat* pf = CParaFormat::NewLC();
+	TParaFormatMask pm;
+	pf->iSpaceBeforeInTwips = CEikonEnv::Static()->ScreenDevice()->VerticalPixelsToTwips(3);
+	pm.SetAttrib(EAttSpaceBefore);
+	ed->RichText()->ApplyParaFormatL(pf, pm, 0, 1);
+	CleanupStack::PopAndDestroy();
 	ed->HandleTextChangedL();
 	ed->SetCursorPosL(0, EFalse);
 	}

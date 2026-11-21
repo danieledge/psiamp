@@ -239,6 +239,10 @@ def posbar_bmp():
 # ---- volume.bmp and balance.bmp: 68 x 433 ------------------------------------
 def slider_bmp(kind):
     im, d = new(68, 433, FACE)
+    if kind == 'balance':
+        # (0.09) not drawn: PsiAmp leaves the balance out of its own skins,
+        # and a .wsz without one has its volume.bmp in its place
+        return im
     for i in range(28):
         y = 15 * i
         d.rectangle([0, y, 67, y + 12], fill=BLACK)
@@ -252,10 +256,6 @@ def slider_bmp(kind):
             for x in range(1 + fill, 67):
                 top = y + 10 - (x * 8) // 66
                 d.point((x, top), fill=G1)
-        else:
-            # the balance's (only its middle frame is used: the netBook is mono)
-            d.line([(9, y + 6), (46, y + 6)], fill=G2)
-            d.line([(27, y + 2), (27, y + 10)], fill=G2)
     for x0, face in ((15, G3), (0, G4)):
         bevel(d, (x0, 422, x0 + 13, 432), face, WHITE, G1)
         d.line([(x0 + 6, 424), (x0 + 6, 430)], fill=G1)
@@ -268,10 +268,11 @@ def shufrep_bmp():
     def b(x, y, w, h, label, on, pressed):
         bevel(d, (x, y, x + w - 1, y + h - 1), G2 if not pressed else G1, G3, BLACK, inset=pressed)
         d.rectangle([x + 3, y + h // 2 - 1, x + 5, y + h // 2 + 1], fill=LED if on else LED_DIM)
-        text(d, x + 9, y + (h - 5) // 2, label, WHITE if on else G4)
+        # (0.09) the text a pixel nearer the light: SHUFFLE in full fits 47
+        text(d, x + 8, y + (h - 5) // 2, label, WHITE if on else G4)
     for k, (on, pr) in enumerate(((0, 0), (0, 1), (1, 0), (1, 1))):
         b(0, 15 * k, 28, 15, 'REP', on, pr)
-        b(28, 15 * k, 47, 15, 'SHUFFL', on, pr)
+        b(28, 15 * k, 47, 15, 'SHUFFLE', on, pr)
     for on in (0, 1):
         for pr in (0, 1):
             b(46 * pr, 61 + 12 * on, 23, 12, 'EQ', on, pr)
@@ -303,7 +304,8 @@ def pledit_bmp():
         bevel(d, (x0, 53, x0 + 7, 70), face, WHITE, G1)
     # the bottom: the left corner with the buttons' labels, the tile, the right corner
     d.rectangle([0, 72, 124, 109], fill=FACE)
-    for i, lab in enumerate(('ADD', 'REM', 'SEL', 'MISC')):
+    # (0.09) PLAY plays the file chosen (in a .wsz it is SEL, a pop-up)
+    for i, lab in enumerate(('ADD', 'REM', 'PLAY', 'MISC')):
         x = 14 + 29 * i
         bevel(d, (x, 72 + 8, x + 22, 72 + 25), G2, G3, BLACK)
         text(d, x + 3 + (1 if len(lab) == 3 else -1), 72 + 15, lab, WHITE)
@@ -472,14 +474,14 @@ def epoc_posbar():
 
 def epoc_slider(kind):
     im, d = new(68, 433, K['face'])
+    if kind == 'balance':
+        return im          # (0.09) not drawn: PsiAmp leaves the balance out of its own skins
     for i in range(28):
         y = 15 * i
         ebevel(d, (0, y + 3, 67, y + 9), 'well', inset=True, edge=False)
         if kind == 'volume':
             fill = int(64 * i / 27)
             if fill: d.rectangle([2, y + 5, 2 + fill, y + 7], fill=K['hilite'])
-        else:
-            d.line([(33, y + 4), (33, y + 8)], fill=K['shadow'])
     for x0, pressed in ((15, 0), (0, 1)):
         ebevel(d, (x0, 422, x0 + 13, 432), 'pressed' if pressed else 'button', inset=pressed)
         d.line([(x0 + 6, 425), (x0 + 6, 429)], fill=K['shadow'])
@@ -491,13 +493,13 @@ def epoc_shufrep():
     def b(x, y, w, h, label, on, pressed):
         ebevel(d, (x, y, x + w - 1, y + h - 1), 'pressed' if pressed else 'button', inset=pressed)
         d.rectangle([x + 3, y + h // 2 - 1, x + 5, y + h // 2 + 1], fill=K['hilite'] if on else K['shadow'])
-        text(d, x + 9, y + (h - 5) // 2, label, K['glyph'])
+        text(d, x + 8, y + (h - 5) // 2, label, K['glyph'])
     for k, (on, pr) in enumerate(((0, 0), (0, 1), (1, 0), (1, 1))):
         b(0, 15 * k, 28, 15, 'REP', on, pr)
-        b(28, 15 * k, 47, 15, 'SHUFFL', on, pr)
+        b(28, 15 * k, 47, 15, 'SHUFFLE', on, pr)
     for on in (0, 1):
         for pr in (0, 1):
-            b(46 * pr, 61 + 12 * on, 23, 12, 'EQ', on, pr)
+            # (0.09) no EQ: PsiAmp has no equaliser, and leaves it out of its own skins
             b(23 + 46 * pr, 61 + 12 * on, 23, 12, 'PL', on, pr)
     return im
 
@@ -520,7 +522,8 @@ def epoc_pledit():
     for x0, pressed in ((52, 0), (61, 1)):
         ebevel(d, (x0, 53, x0 + 7, 70), 'pressed' if pressed else 'button', inset=pressed)
     d.rectangle([0, 72, 124, 109], fill=K['face'])
-    for i, lab in enumerate(('ADD', 'REM', 'SEL', 'MISC')):
+    # (0.09) PLAY plays the file chosen (in a .wsz it is SEL, a pop-up)
+    for i, lab in enumerate(('ADD', 'REM', 'PLAY', 'MISC')):
         x = 14 + 29 * i
         ebevel(d, (x, 72 + 8, x + 22, 72 + 25), 'button')
         text(d, x + 3 + (1 if len(lab) == 3 else -1), 72 + 15, lab, K['glyph'])
@@ -612,10 +615,9 @@ def preview(files, path):
     m.paste(files['posbar.bmp'].crop((248, 0, 277, 10)), (60, 72))
     m.paste(files['volume.bmp'].crop((0, 15 * 20, 68, 15 * 20 + 13)), (107, 57))
     m.paste(files['volume.bmp'].crop((15, 422, 29, 433)), (150, 58))
-    m.paste(files['balance.bmp'].crop((9, 0, 47, 13)), (177, 57))
     sr = files['shufrep.bmp']
     m.paste(sr.crop((28, 30, 75, 45)), (164, 89)); m.paste(sr.crop((0, 0, 28, 15)), (210, 89))
-    m.paste(sr.crop((0, 61, 23, 73)), (219, 58)); m.paste(sr.crop((23, 73, 46, 85)), (242, 58))
+    m.paste(sr.crop((23, 73, 46, 85)), (242, 58))   # (PL; no EQ or balance in PsiAmp's own skins)
     m.paste(files['monoster.bmp'].crop((0, 0, 29, 12)), (239, 41)); m.paste(files['monoster.bmp'].crop((29, 12, 56, 24)), (212, 41))
     m.paste(files['playpaus.bmp'].crop((0, 0, 9, 9)), (26, 28))
     tb = files['text.bmp']

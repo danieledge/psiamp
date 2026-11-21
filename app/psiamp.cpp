@@ -14,6 +14,7 @@
 #include <eikcfdlg.h>
 #include <eiklabel.h>
 #include <eikchlst.h>
+#include <eikchkbx.h>
 #include <eikmfne.h>
 #include <eikmenu.hrh>
 #include <eikcmds.hrh>
@@ -58,17 +59,17 @@ static const TPsiHelpTopic KPaHelp[] =
 	  "File > Save playlist (Ctrl+S) saves it as an M3U file. PsiAmp keeps its playlist, and the "
 	  "place in the track, for next time." },
 	{ "In other programs",
-	  "PsiAmp plays on when it is put away: Esc, or the title bar's minimise or close button. "
-	  "File > Close (Ctrl+E) ends it.\n\n"
+	  "PsiAmp plays on when it is put away: Esc, or the title bar's minimise button. Its close "
+	  "button, or File > Close (Ctrl+E), ends it.\n\n"
 	  "From any program, Ctrl+Fn+A shows PsiAmp or puts it away, Ctrl+Fn+X plays or pauses, "
 	  "Ctrl+Fn+Z goes to the previous track and Ctrl+Fn+B to the next. Tools > Preferences (Ctrl+K) "
 	  "turns these keys off.\n\n"
 	  "View > Keep on top keeps the player over other programs without taking their keys. While it "
 	  "plays, the netBook stays on, and PsiAmp pauses for an alarm." },
 	{ "Skins",
-	  "View > Skin chooses the look: Coda (the standard), EPOC (in the theme's colours), or a classic "
-	  "Winamp 2 skin (a .wsz file) in \\System\\Apps\\PsiAmp\\Skins\\ or \\Skins\\ on the Internal disk or "
-	  "the card; Other skin opens any other. K in the player goes round them.\n\n"
+	  "View > Skin chooses the look: Coda, EPOC colours (the theme's colours), or a classic "
+	  "Winamp 2 skin (a .wsz file) in a Skins folder on the Internal disk or the card; "
+	  "Other skin opens any other. K in the player goes round them.\n\n"
 	  "View > Double size (Ctrl+M) switches between the two sizes." },
 	{ "The sound",
 	  "The netBook plays sound at telephone quality only (8,000 samples a second, mono), so PsiAmp "
@@ -76,6 +77,9 @@ static const TPsiHelpTopic KPaHelp[] =
 	  "file takes." },
 	};
 
+// Coda's About (the same layout in every Coda program): the name and
+// version bold, what it is, the copyright, the coffee line; then Helix's
+// notice and where the source is. Left-aligned, at a fixed width.
 class CPaAboutDialog : public CEikDialog
 	{
 private:
@@ -83,15 +87,23 @@ private:
 		{
 		TBuf<24> name;
 		name.Format(_L("PsiAmp %S"), &KPaVersion);
-		((CEikLabel*)Control(EPaDlgAboutName))->SetTextL(name);
-		((CEikLabel*)Control(EPaDlgAboutCopy))->SetTextL(_L("\xa9 Dan Edge 2026 - Coda for the netBook"));
+		CEikLabel* l = (CEikLabel*)Control(EPaDlgAboutName);
+		l->SetTextL(name);
+		l->SetFont(iEikonEnv->TitleFont());
+		((CEikLabel*)Control(EPaDlgAboutCopy))->SetTextL(_L("\xa9 Dan Edge 2026 - part of Coda for the Psion netBook"));
 		// the RealNetworks Public Source License's object code notice
 		((CEikLabel*)Control(EPaDlgAboutHelix))->SetTextL(_L("Helix DNA Client technology included."));
-		((CEikLabel*)Control(EPaDlgAboutHelix2))->SetTextL(_L("Copyright (c) RealNetworks, Inc., 1995-2002. All rights reserved."));
+		((CEikLabel*)Control(EPaDlgAboutHelix2))->SetTextL(_L("Copyright \xa9 RealNetworks, Inc., 1995-2002. All rights reserved."));
 		// and where the source is (RPSL 2.1(e)): PsiAmp's own code under MIT,
-		// Helix's under the RPSL
-		((CEikLabel*)Control(EPaDlgAboutSource))->SetTextL(_L("Source: MIT licence; Helix under the RPSL; zlib licence, at"));
-		((CEikLabel*)Control(EPaDlgAboutSource2))->SetTextL(_L("https://github.com/danieledge/psiamp"));
+		// Helix's under the RPSL, zlib's under its licence (Licences.txt)
+		((CEikLabel*)Control(EPaDlgAboutSource))->SetTextL(_L("Source and licences: github.com/danieledge/psiamp"));
+		}
+	// (0.09) never sized by its text: 490 pixels wide, centred
+	void SetSizeAndPositionL(const TSize& aSize)
+		{
+		TSize screen = iEikonEnv->ScreenDevice()->SizeInPixels();
+		TSize size(Min(490, screen.iWidth - 8), Min(aSize.iHeight, screen.iHeight - 8));
+		SetCornerAndSizeL(EHCenterVCenter, size);
 		}
 	};
 
@@ -126,14 +138,19 @@ public:
 private:
 	void PreLayoutDynInitL()
 		{
-		((CEikChoiceList*)Control(EPaDlgKeys))->SetCurrentItem(iSet.iKeys ? 1 : 0);
-		((CEikChoiceList*)Control(EPaDlgVis))->SetCurrentItem(iSet.iVisMode);
+		((CEikCheckBox*)Control(EPaDlgKeys))->SetState(iSet.iKeys ? CEikButtonBase::ESet : CEikButtonBase::EClear);
+		((CEikChoiceList*)Control(EPaDlgVis))->SetCurrentItem(PaVisKind(iSet));
 		((CEikChoiceList*)Control(EPaDlgTimeShown))->SetCurrentItem(iSet.iRemaining ? 1 : 0);
 		}
 	TBool OkToExitL(TInt /*aButtonId*/)
 		{
-		iSet.iKeys = ((CEikChoiceList*)Control(EPaDlgKeys))->CurrentItem();
-		iSet.iVisMode = ((CEikChoiceList*)Control(EPaDlgVis))->CurrentItem();
+		iSet.iKeys = ((CEikCheckBox*)Control(EPaDlgKeys))->State() == CEikButtonBase::ESet;
+		// (0.09) only the kind here: on or off stays as View > Show visualiser has it
+		TInt kind = ((CEikChoiceList*)Control(EPaDlgVis))->CurrentItem() ? 1 : 0;
+		if (iSet.iVisMode == 2)
+			iSet.iSpare[KPaSpareVisKind] = kind;
+		else
+			iSet.iVisMode = kind;
 		iSet.iRemaining = ((CEikChoiceList*)Control(EPaDlgTimeShown))->CurrentItem();
 		return ETrue;
 		}
@@ -225,7 +242,7 @@ void CPaAppUi::ConstructL()
 		{
 		// (0.07) not even Coda: said (the window says so too)
 		Log(_L("no skin could be read"));
-		iEikonEnv->InfoMsg(_L("PsiAmp's skin is missing - install PsiAmp again"));
+		iEikonEnv->InfoMsg(_L("Part of PsiAmp is missing - install PsiAmp again"));
 		}
 	TRAP(err, LoadListL(KPaListFile, EFalse));
 	iListOk = err == KErrNone || err == KErrNotFound || err == KErrPathNotFound;
@@ -658,8 +675,16 @@ TBool CPaAppUi::AskFileL(TFileName& aName, TInt aTitle)
 		else
 			aName.Zero();
 		}
+	// (0.09) the card's Documents folder, not its top (where the netBook's
+	// own files are), else the Internal disk's
 	if (!aName.Length() || aName[0] == 'Z' || aName[0] == 'z')
-		aName = StartsWell(_L("D:\\")) ? _L("D:\\") : _L("C:\\Documents\\");
+		{
+		TEntry docs;
+		if (StartsWell(_L("D:\\")) && iCoeEnv->FsSession().Entry(_L("D:\\Documents"), docs) == KErrNone && docs.IsDir())
+			aName = _L("D:\\Documents\\");
+		else
+			aName = StartsWell(_L("D:\\")) ? _L("D:\\") : _L("C:\\Documents\\");
+		}
 	CEikFileOpenDialog* d = new(ELeave) CEikFileOpenDialog(&aName, aTitle);
 	return d->ExecuteLD(R_EIK_DIALOG_FILE_OPEN);
 	}
@@ -671,7 +696,7 @@ void CPaAppUi::PlayIndexL(TInt aIndex, TInt aStartMs)
 	TInt n = iList->Count();
 	if (n == 0)
 		{
-		iEikonEnv->InfoMsg(_L("Nothing to play - Ctrl+O opens a file"));
+		iEikonEnv->InfoMsg(_L("No files - Ctrl+O opens one"));
 		return;
 		}
 	// a file that does not open: the next (each tried once)
@@ -720,12 +745,12 @@ void CPaAppUi::PlayIndexL(TInt aIndex, TInt aStartMs)
 		TParsePtrC p((*iList)[aIndex]);
 		TPtrC nm = PaLeft(p.NameAndExt(), 60);
 		if (err == KErrNotFound || err == KErrPathNotFound)
-			m.Format(_L("File not found - %S"), &nm);
+			m.Format(_L("\"%S\" not found"), &nm);
 		else if (err == KErrNotSupported || err == KErrCorrupt)
-			m.Format(_L("Not an MP3 or WAV file PsiAmp plays - %S"), &nm);
+			m.Format(_L("\"%S\" is not a file PsiAmp can play"), &nm);
 		else
 			{
-			m.Format(_L("Cannot open %S - "), &nm);
+			m.Format(_L("Cannot open \"%S\" - "), &nm);
 			m.Append(PsiErrWords(err));
 			}
 		iEikonEnv->InfoMsg(m);
@@ -1036,6 +1061,8 @@ void CPaAppUi::NextSkinL()
 
 void CPaAppUi::ToggleVisL()
 	{
+	if (iSet.iVisMode != 2 && (iSet.iVisMode + 1) % 3 == 2)
+		iSet.iSpare[KPaSpareVisKind] = iSet.iVisMode;     // (0.09: kept for View > Show visualiser)
 	iSet.iVisMode = (iSet.iVisMode + 1) % 3;
 	iMain->Compose(EFalse);
 	}
@@ -1486,12 +1513,20 @@ void CPaAppUi::HandleCommandL(TInt aCommand)
 			OpenFileL(name);
 		else
 			{
+			TInt before = iList->Count();
 			if (IsList(name))
 				LoadListL(name, ETrue);
 			else
 				AddFileL(name);
 			iListWin->SetSelected(iList->Count() - 1);
-			iEikonEnv->InfoMsg(_L("Added"));
+			// (0.09) counted, as Add folder says it
+			TInt added = iList->Count() - before;
+			TBuf<32> m;
+			if (added == 1)
+				m = _L("1 file added");
+			else
+				m.Format(_L("%d files added"), added);
+			iEikonEnv->InfoMsg(m);
 			}
 		break;
 		}
@@ -1584,7 +1619,7 @@ void CPaAppUi::HandleCommandL(TInt aCommand)
 			iEikonEnv->InfoMsg(_L("Nothing to clear"));
 			break;
 			}
-		if (!iEikonEnv->QueryWinL(_L("Every file will be taken off the list"), _L("Clear the playlist?")))
+		if (!iEikonEnv->QueryWinL(_L("Every file will be taken off the playlist"), _L("Clear the playlist?")))
 			break;
 		iEngine->Close();
 		iList->Reset();
@@ -1649,7 +1684,14 @@ void CPaAppUi::HandleCommandL(TInt aCommand)
 		LayoutWindowsL();
 		break;
 	case EPaCmdVisualiser:
-		iSet.iVisMode = iSet.iVisMode == 2 ? 0 : 2;
+		// (0.09) off keeps its kind (Preferences) for when it is on again
+		if (iSet.iVisMode == 2)
+			iSet.iVisMode = PaVisKind(iSet);
+		else
+			{
+			iSet.iSpare[KPaSpareVisKind] = iSet.iVisMode;
+			iSet.iVisMode = 2;
+			}
 		iMain->Compose(EFalse);
 		break;
 	case EPaCmdOnTop:
@@ -1757,7 +1799,8 @@ void CPaAppUi::GoToL()
 		}
 	TInt ms = iEngine->PositionMs();
 	CEikDialog* d = new(ELeave) CPaGoToDialog(ms, iEngine->DurationMs());
-	if (d->ExecuteLD(R_PA_GOTO_DIALOG))
+	// (0.09) no hours for a track under an hour
+	if (d->ExecuteLD(iEngine->DurationMs() < 3600000 ? R_PA_GOTO_SHORT_DIALOG : R_PA_GOTO_DIALOG))
 		iEngine->SeekMs(ms);
 	}
 

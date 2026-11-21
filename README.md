@@ -10,9 +10,17 @@ PsiAmp is part of [Coda](https://github.com/danieledge/PsiCoda), a new ROM for t
 - Draws **classic Winamp 2 skins** (`.wsz`), its own two (Coda and EPOC) built in.
 - Telephone-quality sound: that is all the netBook's sound driver offers (see *What you hear*).
 
-UID 0x01000AFA (the recogniser PsiAmp.mdl: 0x01000AFB). Version 0.08 (not released yet; the download is 0.04).
+UID 0x01000AFA (the recogniser PsiAmp.mdl: 0x01000AFB). Version 0.09 (not released yet; the download is 0.04).
 
 [![Download PsiAmp.sis](https://img.shields.io/badge/Download-PsiAmp.sis-2ea44f?logo=github)](dist/PsiAmp.sis)
+
+## What's new in 0.09
+
+- The skins' SHUFFLE button says SHUFFLE in full. PsiAmp's own skins (Coda and EPOC colours) leave out the EQ button and the balance, which did nothing; a `.wsz` skin keeps them. Their playlist's SEL button is PLAY, and plays the file chosen.
+- The title bar's close button ends PsiAmp, as File > Close does; the minimise button puts it away and it plays on.
+- Preferences: "Keys in other programs" is a tick box, with a note saying what the keys do; "Time shown"; the visualiser's kind is chosen here and View > Show visualiser turns it on or off.
+- About PsiAmp has the layout of Coda's other programs. The Help shows 12 whole lines.
+- Go to time has no hours field for a track under an hour. Open file and Open folder start in the card's Documents folder. Play's menu shows its keys (X, C, V). Messages name a file in quotes, and the empty playlist says the same thing everywhere.
 
 ## What's new in 0.08
 
@@ -88,13 +96,13 @@ Install `dist/PsiAmp.sis` (to D: if you have a CF card). PsiAmp is on the Extras
 | Previous, next | the buttons; Shift+Ctrl+B, Shift+Ctrl+N; Ctrl+Left, Ctrl+Right; Z, B |
 | Move in the track | drag the position bar; Left and Right (5 s); Go to time (Ctrl+G) |
 | Volume | drag the slider; + and -; Up and Down with the playlist hidden |
-| The playlist | Up, Down, Enter plays, Del removes; one tap chooses, a second plays; ADD, REM, SEL, MISC, LIST buttons |
+| The playlist | Up, Down, Enter plays, Del removes; one tap chooses, a second plays; ADD, REM, PLAY (SEL in a `.wsz`), MISC, LIST buttons |
 | Shuffle, repeat | the buttons; Shift+Ctrl+X, Shift+Ctrl+R; S, R |
-| Put away | Esc, or the title bar's minimise or close button (it plays on) |
+| Put away | Esc, or the title bar's minimise button (it plays on); its close button ends PsiAmp |
 | From any program | Ctrl+Fn+A shows or puts it away; Ctrl+Fn+X play/pause, Ctrl+Fn+Z previous, Ctrl+Fn+B next (Tools > Preferences turns them off) |
 | Double size | View > Double size (Ctrl+M), or the title bar's shade button; standard on the netBook |
 | Keep on top | View > Keep on top: the player stays over other programs without taking their keys; a tap brings it forward |
-| Skins | K cycles them; View > Skin: Coda (standard), EPOC (in the theme's colours), any `.wsz` in `\System\Apps\PsiAmp\Skins\` or `\Skins\` on C: or D:, or Other skin |
+| Skins | K cycles them; View > Skin: Coda (standard), EPOC colours (the theme's), any `.wsz` in `\System\Apps\PsiAmp\Skins\` or `\Skins\` on C: or D:, or Other skin |
 | Speed test | Tools > Speed test: decodes a minute of the file in use as fast as it can and says how much of the processor playing it takes (also in the log) |
 | Help | Tools > Help on PsiAmp (Shift+Ctrl+H) |
 | About | Tools > About PsiAmp (Shift+Ctrl+A) |
@@ -105,7 +113,7 @@ Settings are in `C:\System\Apps\PsiAmp\PsiAmp.ini`, the playlist in `PsiAmp.m3u`
 
 ## Skins
 
-PsiAmp draws a classic Winamp 2 skin: a `.wsz` (a zip) of `main.bmp`, `titlebar.bmp`, `cbuttons.bmp`, `numbers.bmp` (or `nums_ex.bmp`), `text.bmp`, `playpaus.bmp`, `monoster.bmp`, `posbar.bmp`, `volume.bmp`, `balance.bmp`, `shufrep.bmp`, `pledit.bmp`, and `viscolor.txt` and `pledit.txt`, each sprite where those skins put it. What a skin lacks comes from Coda. Pictures are mapped to EPOC's 256 colours. There is no equaliser window, and the balance slider stays in the middle (one speaker).
+PsiAmp draws a classic Winamp 2 skin: a `.wsz` (a zip) of `main.bmp`, `titlebar.bmp`, `cbuttons.bmp`, `numbers.bmp` (or `nums_ex.bmp`), `text.bmp`, `playpaus.bmp`, `monoster.bmp`, `posbar.bmp`, `volume.bmp`, `balance.bmp`, `shufrep.bmp`, `pledit.bmp`, and `viscolor.txt` and `pledit.txt`, each sprite where those skins put it. What a skin lacks comes from Coda. Pictures are mapped to EPOC's 256 colours. There is no equaliser window, and the balance slider stays in the middle (one speaker); PsiAmp's own skins leave out the EQ button and the balance.
 
 Coda, the standard skin, is our own drawing (`pkg/mkskin.py`): the case, the LED digits and the letters are made there; there is no logo. EPOC is drawn in key colours that PsiAmp replaces with the theme's as it loads. No other player's bitmaps, logo or names are used, and PsiAmp ships no skins but its own. Put your own skins on the card.
 
@@ -144,7 +152,7 @@ The C (Helix, `engine/`, zlib's inflate) is built with its own flags (`-march=ar
 ## Credits & licences
 
 - **PsiAmp's own code** (everything but `helix/` and `core/`): MIT, Copyright (c) 2026 Daniel Edge ([`LICENSE`](LICENSE)).
-- **Helix fixed-point MP3 decoder** (`helix/`): Copyright (c) 1995-2004 RealNetworks, Inc., under the RealNetworks Public Source License 1.0 ([`helix/RPSL.txt`](helix/RPSL.txt)) or the RealNetworks Community Source License ([`helix/RCSL.txt`](helix/RCSL.txt)). Taken from [libhelix-mp3](https://github.com/ultraembedded/libhelix-mp3). Our changes are listed in [`helix/PSIAMP-CHANGES.txt`](helix/PSIAMP-CHANGES.txt) and marked in each changed file; they are under the RPSL too. As the RPSL asks, the About box carries its object code notice ("Helix DNA Client technology included. Copyright (c) RealNetworks, Inc., 1995-2002. All rights reserved.") and the address of this source, and `PsiAmp.sis` installs the RPSL's text (`Licences.txt`). PsiAmp as a whole is distributed under the RPSL for the Helix code and MIT, one of the RPSL's compatible licences, for the rest.
+- **Helix fixed-point MP3 decoder** (`helix/`): Copyright (c) 1995-2004 RealNetworks, Inc., under the RealNetworks Public Source License 1.0 ([`helix/RPSL.txt`](helix/RPSL.txt)) or the RealNetworks Community Source License ([`helix/RCSL.txt`](helix/RCSL.txt)). Taken from [libhelix-mp3](https://github.com/ultraembedded/libhelix-mp3). Our changes are listed in [`helix/PSIAMP-CHANGES.txt`](helix/PSIAMP-CHANGES.txt) and marked in each changed file; they are under the RPSL too. As the RPSL asks, the About box carries its object code notice ("Helix DNA Client technology included. Copyright © RealNetworks, Inc., 1995-2002. All rights reserved.") and the address of this source, and `PsiAmp.sis` installs the RPSL's text (`Licences.txt`). PsiAmp as a whole is distributed under the RPSL for the Helix code and MIT, one of the RPSL's compatible licences, for the rest.
 - **zlib** (inflate, from psion-core): Jean-loup Gailly and Mark Adler, zlib licence.
 - **Coda's skins, icon, sample tune and test sounds** are our own, made in code here.
 - **Winamp** is named only to say which skin format PsiAmp reads; no Winamp or Nullsoft artwork is used.

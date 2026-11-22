@@ -54,9 +54,20 @@ CPaMainWin::~CPaMainWin()
 	{
 	}
 
+// (0.14) the Series 5mx's screen is 16 greys, and a window there is 4 unless
+// it asks: the skin's colours as 16 greys, not 4 (the netBook's: as before)
+static void PaGreyWindow(CCoeControl& aWin, RWindow& aWindow)
+	{
+	TDisplayMode m = CEikonEnv::Static()->ScreenDevice()->DisplayMode();
+	if (m == EGray4 || m == EGray16 || m == EGray256)
+		aWindow.SetRequiredDisplayMode(EGray16);
+	(void)aWin;
+	}
+
 void CPaMainWin::ConstructL()
 	{
 	CreateWindowL();
+	PaGreyWindow(*this, Window());
 	EnableDragEvents();
 	LayoutL();
 	ActivateL();
@@ -558,6 +569,7 @@ CPaListWin::~CPaListWin()
 void CPaListWin::ConstructL()
 	{
 	CreateWindowL();
+	PaGreyWindow(*this, Window());
 	EnableDragEvents();
 	LayoutL();
 	ActivateL();

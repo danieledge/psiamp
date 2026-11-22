@@ -376,7 +376,9 @@ void CPaAppUi::LoadSettings()
 	iSet.iVersion = 1;
 	iSet.iVolume = 80;
 	iSet.iDouble = 1;
-	iSet.iPlaylist = 1;
+	// (0.14) on a screen of 240 lines (the Series 5mx) the player at double
+	// size fills it: the playlist starts hidden (List shows it over the player)
+	iSet.iPlaylist = iEikonEnv->ScreenDevice()->SizeInPixels().iHeight >= 400 ? 1 : 0;
 	iSet.iKeys = 1;
 	iSet.iMainX = iSet.iMainY = iSet.iListX = iSet.iListY = -1;
 	RFile f;

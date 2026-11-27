@@ -60,8 +60,8 @@ static const TPsiHelpTopic KPaHelp[] =
 	  "File > Save playlist (Ctrl+S) saves it as an M3U file. PsiAmp keeps its playlist, and the "
 	  "place in the track, for next time." },
 	{ "In other programs",
-	  "PsiAmp plays on when it is put away: Esc, or the title bar's minimise button. Its close "
-	  "button, or File > Close (Ctrl+E), ends it.\n\n"
+	  "Press Esc or the minimise button to play in the background. PsiAmp's close button, "
+	  "or File > Close (Ctrl+E), ends it.\n\n"
 	  "From any program, Ctrl+Fn+A shows PsiAmp or puts it away, Ctrl+Fn+X plays or pauses, "
 	  "Ctrl+Fn+Z goes to the previous track and Ctrl+Fn+B to the next. Tools > Preferences (Ctrl+K) "
 	  "turns these keys off.\n\n"
@@ -73,8 +73,8 @@ static const TPsiHelpTopic KPaHelp[] =
 	  "Other skin opens any other. K in the player goes round them.\n\n"
 	  "View > Double size (Ctrl+M) switches between the two sizes." },
 	{ "The sound",
-	  "The netBook plays sound at telephone quality only (8,000 samples a second, mono), so PsiAmp "
-	  "turns every file into that. Tools > Speed test says how much of the processor playing the "
+	  "The netBook plays only 8 kHz mono sound. PsiAmp converts all files. "
+	  "Tools > Speed test says how much of the processor playing the "
 	  "file takes." },
 	};
 

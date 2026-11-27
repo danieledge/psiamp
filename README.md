@@ -14,6 +14,10 @@ UID 0x01000AFA (the recogniser PsiAmp.mdl: 0x01000AFB). Version 0.11 (not releas
 
 [![Download PsiAmp.sis](https://img.shields.io/badge/Download-PsiAmp.sis-2ea44f?logo=github)](dist/PsiAmp.sis)
 
+## What's new in 0.16
+
+- Wording clean-up.
+
 ## What's new in 0.11
 
 - Help: a topic that fits shows no scroll bar, and the text scrolls a whole line at a time, so the top line is never cut.

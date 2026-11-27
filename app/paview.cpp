@@ -98,7 +98,7 @@ void CPaMainWin::ComposeTitle()
 	CPaEngine& e = iUi.Engine();
 	TBuf<160> t;
 	if (iUi.Count() == 0)
-		t = _L("No files - Ctrl+O opens one");
+		t = _L("No files. Ctrl+O opens one");
 	else
 		{
 		TBuf<128> name;
@@ -342,7 +342,7 @@ void CPaMainWin::Draw(const TRect& aRect) const
 		gc.SetBrushStyle(CGraphicsContext::ENullBrush);
 		gc.DrawText(_L("Part of PsiAmp is missing"), line, f->AscentInPixels() + 2, CGraphicsContext::ECenter);
 		line.Move(0, h);
-		gc.DrawText(_L("Install PsiAmp again - Menu has its commands"), line, f->AscentInPixels() + 2, CGraphicsContext::ECenter);
+		gc.DrawText(_L("Install PsiAmp again. Menu has its commands"), line, f->AscentInPixels() + 2, CGraphicsContext::ECenter);
 		gc.DiscardFont();
 		return;
 		}
@@ -724,7 +724,7 @@ void CPaListWin::Draw(const TRect& /*aRect*/) const
 		gc.SetBrushStyle(CGraphicsContext::ENullBrush);
 		gc.SetPenStyle(CGraphicsContext::ESolidPen);
 		gc.SetPenColor(sk.ListRgb(0));
-		gc.DrawText(_L("No files - Ctrl+O opens one"), TRect(tr.iTl.iX + 2, tr.iTl.iY, tr.iBr.iX, tr.iTl.iY + rh), iFont->AscentInPixels() + 1, CGraphicsContext::ELeft);
+		gc.DrawText(_L("No files. Ctrl+O opens one"), TRect(tr.iTl.iX + 2, tr.iTl.iY, tr.iBr.iX, tr.iTl.iY + rh), iFont->AscentInPixels() + 1, CGraphicsContext::ELeft);
 		}
 	gc.CancelClippingRect();
 	gc.DiscardFont();

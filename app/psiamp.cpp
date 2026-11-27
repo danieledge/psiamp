@@ -731,7 +731,7 @@ void CPaAppUi::PlayIndexL(TInt aIndex, TInt aStartMs)
 	TInt n = iList->Count();
 	if (n == 0)
 		{
-		iEikonEnv->InfoMsg(_L("No files - Ctrl+O opens one"));
+		iEikonEnv->InfoMsg(_L("No files. Ctrl+O opens one"));
 		return;
 		}
 	// a file that does not open: the next (each tried once)

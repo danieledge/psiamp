@@ -1,5 +1,5 @@
-/* Changed for PsiAmp, 29 November 2026 (RPSL 2.1(c)): economy added to
- * MP3DecInfo.
+/* Changed for PsiAmp, 29 November 2026 (RPSL 2.1(c)): the 11-bit sync word,
+ * and economy added to MP3DecInfo.
  * Changed for PsiAmp, 16 November 2026 (RPSL 2.1(c)): bandLimitHz added to MP3DecInfo.
  * See PSIAMP-CHANGES.txt. */
 /* ***** BEGIN LICENSE BLOCK ***** 

@@ -10,17 +10,19 @@ PsiAmp is part of [Coda](https://github.com/danieledge/PsiCoda), a new ROM for t
 - Draws **classic Winamp 2 skins** (`.wsz`), its own two (Coda and EPOC) built in.
 - Telephone-quality sound: that is all the netBook's sound driver offers (see *What you hear*).
 
-UID 0x01000AFA (the recogniser PsiAmp.mdl: 0x01000AFB). Version 0.17 (not released yet; the download is 0.04).
+UID 0x01000AFA (the recogniser PsiAmp.mdl: 0x01000AFB). Version 0.19 (not released yet; the download is 0.04).
 
 [![Download PsiAmp.sis](https://img.shields.io/badge/Download-PsiAmp.sis-2ea44f?logo=github)](dist/PsiAmp.sis)
 
-## What's new in 0.17
+## What's new in 0.19
 
 - The Series 5mx has its own layout: the player on the left, the playlist beside it, a light grey skin as standard and a dark one.
 - The Series 5mx has a slim bar over other programs.
 - The Series 5mx decodes in an economy mode. It takes less than half the processor time of the full decoder.
+
+## What's new in 0.18
+
 - MP3 files at 8, 11.025 and 12 kHz play. They closed PsiAmp.
-- The time no longer depends on the machine's clock. Setting the clock while a track played moved the time and the position bar.
 
 ## What's new in 0.16
 

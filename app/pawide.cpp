@@ -614,8 +614,8 @@ void CPaWideWin::Parts(CWindowGc& aGc, TBool aAll, TPaShown& aShown) const
 		Bevel(aGc, TRect(4, 115, 256, 138), p.iPanel, ETrue);
 		Bevel(aGc, TRect(262, 23, 636, 209), p.iPanel, ETrue);
 		// the colon
-		Box(aGc, TRect(116, 42, 124, 50), p.iText);
-		Box(aGc, TRect(116, 60, 124, 68), p.iText);
+		Box(aGc, TRect(119, 42, 127, 50), p.iText);
+		Box(aGc, TRect(119, 60, 127, 68), p.iText);
 		Text(aGc, iMedium, _L("Vol"), TRect(6, 213, 38, 235), p.iLabel, p.iBody, CGraphicsContext::ELeft, 0);
 		}
 
@@ -676,7 +676,7 @@ void CPaWideWin::Parts(CWindowGc& aGc, TBool aAll, TPaShown& aShown) const
 	// the play state
 	if (aAll || aShown.iState != st)
 		{
-		TRect r(9, 40, 31, 68);
+		TRect r(7, 40, 28, 68);
 		Box(aGc, r, p.iPanel);
 		Glyph(aGc, playing ? EGlyphPlay : st == CPaEngine::EPaused ? EGlyphPause : EGlyphStop, r, p.iText, 16);
 		}
@@ -690,12 +690,12 @@ void CPaWideWin::Parts(CWindowGc& aGc, TBool aAll, TPaShown& aShown) const
 	if (aAll || aShown.iTime != timeKey)
 		{
 		TInt m = secs / 60, s = secs % 60;
-		static const TInt16 KX[4] = { 46, 81, 129, 164 };
+		static const TInt16 KX[4] = { 49, 84, 132, 167 };
 		TInt d[4];
 		d[0] = m / 10; d[1] = m % 10; d[2] = s / 10; d[3] = s % 10;
 		for (TInt i = 0; i < 4; i++)
 			Digit(aGc, KX[i], secs < 0 ? -1 : d[i]);
-		Box(aGc, TRect(33, 51, 43, 57), rem && secs >= 0 ? p.iText : p.iPanel);
+		Box(aGc, TRect(34, 51, 44, 57), rem && secs >= 0 ? p.iText : p.iPanel);
 		}
 
 	// the bit rate, the rate and the channels

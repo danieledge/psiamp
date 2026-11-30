@@ -100,8 +100,8 @@ static const TPsiHelpTopic KPaHelpSmall[] =
 	  "place in the track for next time." },
 	{ "The bar",
 	  "View > Show as bar (Ctrl+M or Shift+Ctrl+W) shows PsiAmp as a bar along the bottom of the "
-	  "screen. So do W and the title bar's middle button. The program used before PsiAmp gets the "
-	  "keys.\n\n"
+	  "screen. W and the middle button on the title bar do the same. The program used before "
+	  "PsiAmp gets the keys.\n\n"
 	  "Tap the arrow on the bar to open the player. Tap the line to put the bar away. The music "
 	  "plays on. Drag the title on the bar to move it to the top or the bottom.\n\n"
 	  "With View > Keep on top on, the bar shows whenever another program is in front." },
@@ -119,9 +119,10 @@ static const TPsiHelpTopic KPaHelpSmall[] =
 	  "classic player. Other skin opens any other. K in the player goes round them.\n\n"
 	  "In the classic player, View > Double size (Ctrl+M) switches between the two sizes." },
 	{ "The sound",
-	  "PsiAmp plays 8 kHz mono sound and converts all files. MP3 files at 22 kHz or lower, in "
-	  "mono, ask least of the Series 5mx. Tools > Speed test says how much of the processor "
-	  "playing the file takes." },
+	  "PsiAmp plays 8 kHz mono sound. It converts all files.\n\n"
+	  "Mono MP3 files at 22 kHz or lower play best on the Series 5mx. Files at 44 kHz may break "
+	  "up. A-law WAV files at 8 kHz use the least processor time.\n\n"
+	  "Tools > Speed test says how much of the processor playing the file takes." },
 	};
 
 // Coda's About (the same layout in every Coda program): the name and
@@ -1379,9 +1380,11 @@ void CPaAppUi::SetOnTop(TBool aOn)
 			ApplyViews();
 			iBar->Repaint();
 			}
-		// over every program, without taking the keys from the one in use
+		// over every program, without taking the keys from the one in use.
+		// (0.17) The bar only above the programs: at the front of everything
+		// it covered the Extras bar when that was opened
 		wg.EnableReceiptOfFocus(EFalse);
-		wg.SetOrdinalPosition(0, ECoeWinPriorityAlwaysAtFront);
+		wg.SetOrdinalPosition(0, iSmall ? ECoeWinPriorityMedium : ECoeWinPriorityAlwaysAtFront);
 		ApplyViews();
 		}
 	else

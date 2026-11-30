@@ -1,4 +1,7 @@
-/* Changed for PsiAmp, 16 November 2026 (RPSL 2.1(c)): MP3SetBandLimit, and the
+/* Changed for PsiAmp, 30 November 2026 (RPSL 2.1(c)): MP3Decode and
+ * MP3FindFreeSync keep to their buffers with damaged files. See
+ * PSIAMP-CHANGES.txt.
+ * Changed for PsiAmp, 16 November 2026 (RPSL 2.1(c)): MP3SetBandLimit, and the
  * spectrum above it dropped after Huffman decoding. See PSIAMP-CHANGES.txt. */
 /* ***** BEGIN LICENSE BLOCK ***** 
  * Version: RCSL 1.0/RPSL 1.0 
@@ -160,7 +163,8 @@ static int MP3FindFreeSync(unsigned char *buf, unsigned char firstFH[4], int nBy
 	while (1) {
 		offset = MP3FindSyncWord(bufPtr, nBytes);
 		bufPtr += offset;
-		if (offset < 0) {
+		/* PsiAmp: all three of the header's bytes compared must be there */
+		if (offset < 0 || offset + 3 > nBytes) {
 			return -1;
 		} else if ( (bufPtr[0] == firstFH[0]) && (bufPtr[1] == firstFH[1]) && ((bufPtr[2] & 0xfc) == (firstFH[2] & 0xfc)) ) {
 			/* want to return number of bytes per frame, NOT counting the padding byte, so subtract one if padFlag == 1 */
@@ -307,10 +311,21 @@ int MP3Decode(HMP3Decoder hMP3Decoder, unsigned char **inbuf, int *bytesLeft, sh
 	if (!mp3DecInfo)
 		return ERR_MP3_NULL_POINTER;
 
+	/* PsiAmp: a header (6 bytes with its CRC) must be there to be read */
+	if (*bytesLeft < 6)
+		return ERR_MP3_INDATA_UNDERFLOW;
+
 	/* unpack frame header */
 	fhBytes = UnpackFrameHeader(mp3DecInfo, *inbuf);
 	if (fhBytes < 0)	
 		return ERR_MP3_INVALID_FRAMEHEADER;		/* don't clear outbuf since we don't know size (failed to parse header) */
+
+	/* PsiAmp: and the side information after it; without this a file cut off
+	 * there left *bytesLeft below zero, and the caller moved a negative
+	 * length of data */
+	if (*bytesLeft < fhBytes + (mp3DecInfo->version == MPEG1 ?
+			(mp3DecInfo->nChans == 1 ? 17 : 32) : (mp3DecInfo->nChans == 1 ? 9 : 17)))
+		return ERR_MP3_INDATA_UNDERFLOW;
 	*inbuf += fhBytes;
 	
 #ifdef PROFILE
@@ -334,12 +349,15 @@ int MP3Decode(HMP3Decoder hMP3Decoder, unsigned char **inbuf, int *bytesLeft, sh
 	if (mp3DecInfo->bitrate == 0 || mp3DecInfo->freeBitrateFlag) {
 		if (!mp3DecInfo->freeBitrateFlag) {
 			/* first time through, need to scan for next sync word and figure out frame size */
-			mp3DecInfo->freeBitrateFlag = 1;
+			/* PsiAmp: the flag set only when the search succeeds; it was set
+			 * before, so after a failed search the next frame took the -1 as
+			 * its length */
 			mp3DecInfo->freeBitrateSlots = MP3FindFreeSync(*inbuf, *inbuf - fhBytes - siBytes, *bytesLeft);
 			if (mp3DecInfo->freeBitrateSlots < 0) {
 				MP3ClearBadFrame(mp3DecInfo, outbuf);
 				return ERR_MP3_FREE_BITRATE_SYNC;
 			}
+			mp3DecInfo->freeBitrateFlag = 1;
 			freeFrameBytes = mp3DecInfo->freeBitrateSlots + fhBytes + siBytes;
 			mp3DecInfo->bitrate = (freeFrameBytes * mp3DecInfo->samprate * 8) / (mp3DecInfo->nGrans * mp3DecInfo->nGranSamps);
 		}
@@ -370,6 +388,16 @@ int MP3Decode(HMP3Decoder hMP3Decoder, unsigned char **inbuf, int *bytesLeft, sh
 		if (mp3DecInfo->nSlots > *bytesLeft) {
 			MP3ClearBadFrame(mp3DecInfo, outbuf);
 			return ERR_MP3_INDATA_UNDERFLOW;	
+		}
+
+		/* PsiAmp: the frame's data, with what is kept of the earlier frames',
+		 * must fit the main data buffer (a free-format length can be any) */
+		if (mp3DecInfo->nSlots < 0 || mp3DecInfo->nSlots + (mp3DecInfo->mainDataBytes >= mp3DecInfo->mainDataBegin ?
+				mp3DecInfo->mainDataBegin : mp3DecInfo->mainDataBytes) > MAINBUF_SIZE) {
+			mp3DecInfo->mainDataBytes = 0;
+			mp3DecInfo->freeBitrateFlag = 0;
+			MP3ClearBadFrame(mp3DecInfo, outbuf);
+			return ERR_MP3_INVALID_FRAMEHEADER;
 		}
 
 #ifdef PROFILE

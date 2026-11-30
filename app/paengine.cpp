@@ -247,6 +247,8 @@ TInt CPaDecoder::FirstFrame()
 		if (off < 0)
 			return KErrCorrupt;
 		iInPos += off;
+		if (iInLen - iInPos < 6)
+			return KErrCorrupt;                  // (0.19) no whole header left to read
 		if (MP3GetNextFrameInfo(iMp3, &fi, iIn + iInPos) == ERR_MP3_NONE && fi.layer == 3 && fi.bitrate > 0)
 			break;
 		iInPos++;

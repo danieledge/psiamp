@@ -6,6 +6,15 @@ licensed under the RealNetworks Public Source License 1.0 (RPSL.txt) or the
 RealNetworks Community Source License (RCSL.txt). The project files
 (real/projects, pub/mpadecobjfixpt.h) are left out.
 
+Changes (30 November 2026, PsiAmp 0.19), each file marked at its top. Damaged
+files could take the decoder outside its buffers:
+- mp3dec.c: a frame cut off in its header or side information is refused
+  before anything is taken; a free-format search that fails is forgotten,
+  and looks no further than the data; a frame's data must fit the main data
+  buffer.
+- real/stproc.c: an intensity stereo scale factor out of range cannot read
+  past its table.
+
 Changes (29 November 2026, PsiAmp 0.18), each file marked at its top:
 - pub/mp3common.h: the 11-bit sync word, so that MPEG 2.5 files (8000,
   11025 and 12000 Hz) are found.

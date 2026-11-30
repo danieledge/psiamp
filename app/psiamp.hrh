@@ -33,7 +33,10 @@ enum TPaCommand
 	EPaCmdAbout,
 	EPaCmdHide,
 	EPaCmdPlaySelected,
-	EPaCmdHelp
+	EPaCmdHelp,
+	EPaCmdBar,                   // (0.17) the Series 5mx's slim bar
+	EPaCmdSkinDark,
+	EPaCmdSkinClassic
 	};
 
 enum TPaDlgLine

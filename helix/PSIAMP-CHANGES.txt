@@ -6,6 +6,20 @@ licensed under the RealNetworks Public Source License 1.0 (RPSL.txt) or the
 RealNetworks Community Source License (RCSL.txt). The project files
 (real/projects, pub/mpadecobjfixpt.h) are left out.
 
+Changes (29 November 2026, PsiAmp 0.17), each file marked at its top:
+- mp3dec.c, pub/mp3dec.h, pub/mp3common.h: MP3SetEconomy(decoder, on) and
+  MP3EconomyDivisor(rate), for the Series 5mx's 36 MHz ARM710T: the output
+  is mono at the file's rate divided by 4 (44.1 and 48 kHz) or 2 (16 to
+  32 kHz); the band limit is kept to half that rate.
+- real/subband.c: in that mode a stereo file's two channels are averaged
+  after the IMDCT, and the synthesis filter bank runs once.
+- real/polyphase.c, real/coder.h: PolyphaseDecim, which computes only the
+  output samples kept.
+- pub/mp3common.h: the 11-bit sync word, so that MPEG 2.5 files (8000,
+  11025 and 12000 Hz) are found.
+- real/bitstream.c: a header that is not layer III, or has the reserved
+  version, is refused.
+
 Changes (16 November 2026), each file marked at its top:
 - real/assembly.h: two platform blocks added: PSIAMP_ARM (the StrongARM
   SA-1100: MULSHIFT32 by smull, MADD64 by smlal, SAR64 and CLZ in C, so no

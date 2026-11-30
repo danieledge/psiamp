@@ -8,7 +8,10 @@
 // out at a time, 2000 bytes (0.25 s) each, into an 8000-byte buffer.
 //
 // What is heard is timed by a clock (8000 samples a second from the first
-// chunk): it drives the time, the position bar and the visualiser. (The
+// chunk): it drives the time, the position bar and the visualiser. (0.17: the
+// machine's tick count, not the time of day, which an Internet time setting
+// moves, and which stands still in the Series 5mx emulator: the time stayed
+// 00:00 there.) (The
 // driver's BytesPlayed is only logged, after the first requests: in the
 // emulator it says 0.) The decoder runs in an idle object above the
 // display's tick, a frame at a time, up to 2 s ahead of the device.
@@ -29,6 +32,7 @@
 #include <e32std.h>
 #include <e32math.h>
 #include <eikenv.h>
+#include <e32hal.h>
 #include "psiamp.h"
 #include "psierr.h"                  // an error as words for a message (0.12: psion-core's)
 #include "paskinc.h"
@@ -171,9 +175,9 @@ TInt CPaDecoder::OpenWav()
 	TInt frames = (iDataEnd - iDataStart) / block;
 	iDurationMs = (frames / iRate) * 1000 + ((frames % iRate) * 1000) / iRate;
 	iKbps = (iRate * iChans * iWavInfo.bits) / 1000;
-	if (pa_rs_open(&iRs, iRate, 1152) != 0)
-		return KErrNoMemory;
-	iRsOpen = ETrue;
+	TInt err = Resampler(iRate);
+	if (err != KErrNone)
+		return err;
 	iReadPos = iDataStart;
 	iInLen = iInPos = 0;
 	return KErrNone;
@@ -221,12 +225,26 @@ TInt CPaDecoder::OpenMp3()
 	// nothing above 4.4 kHz decoded: the netBook plays 8,000 samples a second
 	// (the result at 8 kHz is the full decode's to 76-84 dB: test/host)
 	MP3SetBandLimit(iMp3, 4400);
+	// (0.17) the Series 5mx: mono at a divided rate (helix/PSIAMP-CHANGES.txt)
+	MP3SetEconomy(iMp3, iEconomy);
 	iReadPos = iDataStart;
 	iInLen = iInPos = 0;
 	TInt err = FirstFrame();
 	if (err != KErrNone)
 		return err;
-	if (pa_rs_open(&iRs, iRate, 1152) != 0)
+	return Resampler(iRate);
+	}
+
+// (0.17) the resampler for a file at aRate: from the decoder's rate (in
+// economy mode an MP3's is divided), with the short filter in that mode
+TInt CPaDecoder::Resampler(TInt aRate)
+	{
+	if (iRsOpen)
+		pa_rs_close(&iRs);
+	iRsOpen = EFalse;
+	TInt in = iEconomy && !iWav ? aRate / MP3EconomyDivisor(aRate) : aRate;
+	TInt err = iEconomy ? pa_rs_open_short(&iRs, in, 1152) : pa_rs_open(&iRs, in, 1152);
+	if (err != 0)
 		return KErrNoMemory;
 	iRsOpen = ETrue;
 	return KErrNone;
@@ -405,18 +423,22 @@ TInt CPaDecoder::DecodeMp3Frame()
 			continue;
 			}
 		MP3GetLastFrameInfo(iMp3, &fi);
-		if (fi.samprate != iRate && fi.samprate > 0)
+		if (fi.nChans < 1 || fi.samprate <= 0)
+			continue;                            // (0.17) no frame's details: the next
+		if (fi.samprate != iRate)
 			{
 			// a new rate in mid-stream (rare): the resampler made again
-			pa_rs_close(&iRs);
-			iRsOpen = EFalse;
 			iRate = fi.samprate;
-			if (pa_rs_open(&iRs, iRate, 1152) != 0)
-				return KErrNoMemory;
-			iRsOpen = ETrue;
+			err = Resampler(iRate);
+			if (err != KErrNone)
+				return err;
 			}
 		TInt frames = fi.outputSamps / fi.nChans;
-		pa_downmix(iPcm, frames, fi.nChans);
+		// (0.17) economy: already mono, and at the divided rate
+		if (iEconomy)
+			frames /= MP3EconomyDivisor(fi.samprate);
+		else
+			pa_downmix(iPcm, frames, fi.nChans);
 		TInt n = pa_rs_run(&iRs, iPcm, frames, iOut);
 		iOutLen = n;
 		iOutPos = 0;
@@ -505,6 +527,10 @@ CPaEngine* CPaEngine::NewL(RFs& aFs, MPaEngineObserver& aObserver)
 void CPaEngine::ConstructL()
 	{
 	CActiveScheduler::Add(this);
+	// (0.17) the tick's length (1/64 s on both machines) in samples
+	TTimeIntervalMicroSeconds32 tick(15625);
+	UserHal::TickPeriod(tick);
+	iPerTick = tick.Int() / 125;
 	iDec = CPaDecoder::NewL(iFs);
 	// (0.10) the ring is taken at Play and given back at Stop (Ring, Stop);
 	// the visualiser reads it too, so the second, 16-bit ring of 64 KB it
@@ -513,6 +539,12 @@ void CPaEngine::ConstructL()
 	// the decoder: above the display's tick (EPriorityLow), so drawing never
 	// starves it; it stops by itself 2 s ahead of the device
 	iIdle = CIdle::NewL(CActive::EPriorityStandard - 1);
+	}
+
+// (0.17) before the first file is opened
+void CPaEngine::SetEconomy(TBool aOn)
+	{
+	iDec->iEconomy = aOn;
 	}
 
 CPaEngine::~CPaEngine()
@@ -795,12 +827,7 @@ TInt CPaEngine::Played() const
 	{
 	if (!iClockRunning)
 		return iClockSample;
-	TInt p;
-	TTime now;
-	now.UniversalTime();
-	TInt64 us = now.MicroSecondsFrom(iClockTime).Int64();
-	TInt64 s = us / TInt64(125);
-	p = iClockSample + s.GetTInt();
+	TInt p = iClockSample + (TInt)(User::TickCount() - iClockTick) * iPerTick;
 	return p < iSubmitted ? p : iSubmitted;
 	}
 
@@ -830,7 +857,7 @@ void CPaEngine::Feed()
 		Mem::Copy(d + first, iRingA, n - first);
 	if (!iClockRunning)
 		{
-		iClockTime.UniversalTime();
+		iClockTick = User::TickCount();
 		iClockRunning = ETrue;
 		// (BytesPlayed counts from here)
 		iClockSample = iSubmitted;
@@ -946,8 +973,6 @@ void CPaEngine::DoTick()
 	{
 	if (iState != EPlaying)
 		return;
-	TTime now;
-	now.UniversalTime();
 	// the watchdog: a request the device does not take (in the timer's
 	// ticks: they stand still while the machine is off)
 	if (IsActive() && ++iRequestTicks > KPaWatchdogTicks)
@@ -956,7 +981,7 @@ void CPaEngine::DoTick()
 		GoSilent();
 		iSubmitted = heard;
 		iClockSample = heard;
-		iClockTime = now;
+		iClockTick = User::TickCount();
 		iClockRunning = ETrue;
 		}
 	if (iSilent)
@@ -964,7 +989,7 @@ void CPaEngine::DoTick()
 		// no device: the clock alone, with a device's second of buffer
 		if (!iClockRunning && iWritten > iSubmitted)
 			{
-			iClockTime = now;
+			iClockTick = User::TickCount();
 			iClockSample = iSubmitted;
 			iClockRunning = ETrue;
 			}
@@ -1021,6 +1046,7 @@ TInt CPaEngine::SpeedTest(TInt aMaxMs, TInt& aSoundMs, TInt& aTakenMs)
 	TRAPD(err, d = CPaDecoder::NewL(iFs));
 	if (err != KErrNone)
 		return err;
+	d->iEconomy = iDec->iEconomy;
 	TFileName name;
 	name = iDec->iName;
 	err = d->Open(name);
@@ -1033,8 +1059,6 @@ TInt CPaEngine::SpeedTest(TInt aMaxMs, TInt& aSoundMs, TInt& aTakenMs)
 	TUint8 al[600];
 	TInt samples = 0;
 	TUint t0 = User::TickCount();
-	TTime start;
-	start.UniversalTime();
 	while (samples < aMaxMs * 8)
 		{
 		TInt n = d->Decode(buf, 600);
@@ -1043,11 +1067,9 @@ TInt CPaEngine::SpeedTest(TInt aMaxMs, TInt& aSoundMs, TInt& aTakenMs)
 		pa_to_alaw(buf, n, al, 256);
 		samples += n;
 		}
-	TTime end;
-	end.UniversalTime();
-	(void)t0;
+	TInt ticks = (TInt)(User::TickCount() - t0);
 	aSoundMs = samples / 8;
-	aTakenMs = (end.MicroSecondsFrom(start).Int64() / TInt64(1000)).GetTInt();
+	aTakenMs = (ticks * iPerTick) / 8;
 	delete d;
 	return KErrNone;
 	}

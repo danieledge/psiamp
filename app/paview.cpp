@@ -69,6 +69,8 @@ void CPaMainWin::ConstructL()
 	CreateWindowL();
 	PaGreyWindow(*this, Window());
 	EnableDragEvents();
+	// (0.17) shown by the program (ApplyViews), once it knows the layout
+	MakeVisible(EFalse);
 	LayoutL();
 	ActivateL();
 	}
@@ -458,7 +460,8 @@ void CPaMainWin::HandlePointerEventL(const TPointerEvent& aPointerEvent)
 			case EHitPl: iUi.HandleCommandL(EPaCmdPlaylist); break;
 			case EHitOptions: iUi.ShowMenuL(); break;
 			case EHitMinimise: iUi.HideL(); break;
-			case EHitShade: iUi.HandleCommandL(EPaCmdDouble); break;
+			// (0.17) on the Series 5mx the shade button makes the slim bar
+			case EHitShade: iUi.HandleCommandL(iUi.Small() ? EPaCmdBar : EPaCmdDouble); break;
 			case EHitClose: iUi.HandleCommandL(EEikCmdExit); break;   // (0.09) x ends it, as File > Close
 			case EHitAbout: iUi.HandleCommandL(EPaCmdAbout); break;
 				}
@@ -472,90 +475,8 @@ void CPaMainWin::HandlePointerEventL(const TPointerEvent& aPointerEvent)
 
 TKeyResponse CPaMainWin::OfferKeyEventL(const TKeyEvent& aKeyEvent, TEventCode aType)
 	{
-	if (aType != EEventKey)
-		return EKeyWasNotConsumed;
-	TUint code = aKeyEvent.iCode;
-	TUint mods = aKeyEvent.iModifiers;
-	TBool ctrl = (mods & EModifierCtrl) != 0;
-	CPaEngine& e = iUi.Engine();
-	TPaSettings& set = iUi.Settings();
-	// a key held down repeats only where that makes sense (moving, the
-	// volume, the playlist's arrows): not the ones that switch something
-	if (aKeyEvent.iRepeats && code != EKeyLeftArrow && code != EKeyRightArrow && code != EKeyUpArrow &&
-		code != EKeyDownArrow && code != EKeyPageUp && code != EKeyPageDown && code != '+' && code != '=' && code != '-')
-		return EKeyWasConsumed;
-	switch (code)
-		{
-	case EKeyEscape:
-		iUi.HideL();
-		return EKeyWasConsumed;
-	case ' ':
-		iUi.PlayPauseL();
-		return EKeyWasConsumed;
-	case EKeyLeftArrow:
-		if (ctrl)
-			iUi.HandleCommandL(EPaCmdPrev);
-		else if (e.IsOpen())
-			e.SeekMs(e.PositionMs() - 5000);
-		Compose(EFalse);
-		return EKeyWasConsumed;
-	case EKeyRightArrow:
-		if (ctrl)
-			iUi.HandleCommandL(EPaCmdNext);
-		else if (e.IsOpen())
-			e.SeekMs(e.PositionMs() + 5000);
-		Compose(EFalse);
-		return EKeyWasConsumed;
-	case EKeyUpArrow:
-	case EKeyDownArrow:
-	case EKeyPageUp:
-	case EKeyPageDown:
-	case EKeyHome:
-	case EKeyEnd:
-	case EKeyEnter:
-	case EKeyBackspace:
-	case EKeyDelete:
-		if (set.iPlaylist && !ctrl)
-			return iUi.HandleListKeyL(aKeyEvent);
-		if (code == EKeyUpArrow || code == EKeyDownArrow)
-			{
-			iUi.SetVolume(set.iVolume + (code == EKeyUpArrow ? 5 : -5));
-			Compose(EFalse);
-			return EKeyWasConsumed;
-			}
-		if (code == EKeyEnter)
-			{
-			iUi.HandleCommandL(EPaCmdPlay);
-			return EKeyWasConsumed;
-			}
-		return EKeyWasNotConsumed;
-	case '+':
-	case '=':
-		iUi.SetVolume(set.iVolume + 5);
-		Compose(EFalse);
-		return EKeyWasConsumed;
-	case '-':
-		iUi.SetVolume(set.iVolume - 5);
-		Compose(EFalse);
-		return EKeyWasConsumed;
-		}
-	if (ctrl)
-		return EKeyWasNotConsumed;
-	// the classic players' keys
-	switch (code >= 'A' && code <= 'Z' ? code + 32 : code)
-		{
-	case 'z': iUi.HandleCommandL(EPaCmdPrev); return EKeyWasConsumed;
-	case 'x': iUi.HandleCommandL(EPaCmdPlay); return EKeyWasConsumed;
-	case 'c': iUi.HandleCommandL(EPaCmdPause); return EKeyWasConsumed;
-	case 'v': iUi.HandleCommandL(EPaCmdStop); return EKeyWasConsumed;
-	case 'b': iUi.HandleCommandL(EPaCmdNext); return EKeyWasConsumed;
-	case 's': iUi.HandleCommandL(EPaCmdShuffle); return EKeyWasConsumed;
-	case 'r': iUi.HandleCommandL(EPaCmdRepeat); return EKeyWasConsumed;
-	case 'l': iUi.HandleCommandL(EPaCmdOpenFile); return EKeyWasConsumed;
-	case 'j': iUi.HandleCommandL(EPaCmdGoTo); return EKeyWasConsumed;
-	case 'k': iUi.NextSkinL(); return EKeyWasConsumed;
-		}
-	return EKeyWasNotConsumed;
+	// (0.17) the keys are the program's, shared with the Series 5mx's layout
+	return iUi.PlayerKeyL(aKeyEvent, aType);
 	}
 
 // ===========================================================================
@@ -571,6 +492,7 @@ void CPaListWin::ConstructL()
 	CreateWindowL();
 	PaGreyWindow(*this, Window());
 	EnableDragEvents();
+	MakeVisible(EFalse);
 	LayoutL();
 	ActivateL();
 	}
@@ -606,27 +528,18 @@ TInt CPaListWin::Rows() const
 	return n < 1 ? 1 : n;
 	}
 
-void CPaListWin::SetSelected(TInt aIndex)
-	{
-	TInt n = iUi.Count();
-	if (aIndex >= n) aIndex = n - 1;
-	if (aIndex < 0) aIndex = 0;
-	iSel = aIndex;
-	ShowCurrent();
-	}
-
 void CPaListWin::ShowCurrent()
 	{
 	TInt rows = Rows();
-	if (iSel < iTop)
-		iTop = iSel;
-	else if (iSel >= iTop + rows)
-		iTop = iSel - rows + 1;
+	TInt sel = iUi.Selected();
+	if (sel < iTop)
+		iTop = sel;
+	else if (sel >= iTop + rows)
+		iTop = sel - rows + 1;
 	if (iTop > iUi.Count() - rows)
 		iTop = iUi.Count() - rows;
 	if (iTop < 0)
 		iTop = 0;
-	Compose();
 	}
 
 void CPaListWin::Compose()
@@ -696,14 +609,14 @@ void CPaListWin::Draw(const TRect& /*aRect*/) const
 		{
 		TInt i = iTop + r;
 		TRect row(tr.iTl.iX, tr.iTl.iY + r * rh, tr.iBr.iX, tr.iTl.iY + (r + 1) * rh);
-		if (i == iSel)
+		if (i == iUi.Selected())
 			{
 			gc.SetBrushColor(sk.ListRgb(3));
 			gc.DrawRect(row);
 			}
 		gc.SetBrushStyle(CGraphicsContext::ENullBrush);
 		gc.SetPenStyle(CGraphicsContext::ESolidPen);
-		gc.SetPenColor(i == iSel && sk.HasSelText() ? sk.ListRgb(4) : i == iUi.Current() ? sk.ListRgb(1) : sk.ListRgb(0));
+		gc.SetPenColor(i == iUi.Selected() && sk.HasSelText() ? sk.ListRgb(4) : i == iUi.Current() ? sk.ListRgb(1) : sk.ListRgb(0));
 		TBuf<160> text;
 		TBuf<128> name;
 		iUi.EntryName(i, name);
@@ -760,10 +673,10 @@ void CPaListWin::HandlePointerEventL(const TPointerEvent& aPointerEvent)
 			if (i < iUi.Count())
 				{
 				// one tap chooses; a tap on the chosen one plays it
-				if (i == iSel)
+				if (i == iUi.Selected())
 					iUi.PlayIndexL(i);
 				else
-					SetSelected(i);
+					iUi.SetSelected(i);
 				}
 			}
 		else if (fp.iX >= w - 20 && fp.iY < h - 38)
@@ -823,30 +736,4 @@ void CPaListWin::HandlePointerEventL(const TPointerEvent& aPointerEvent)
 	default:
 		break;
 		}
-	}
-
-TKeyResponse CPaListWin::OfferKeyEventL(const TKeyEvent& aKeyEvent, TEventCode aType)
-	{
-	if (aType != EEventKey)
-		return EKeyWasNotConsumed;
-	TInt n = iUi.Count();
-	TInt rows = Rows();
-	switch (aKeyEvent.iCode)
-		{
-	case EKeyUpArrow: SetSelected(iSel - 1); return EKeyWasConsumed;
-	case EKeyDownArrow: SetSelected(iSel + 1); return EKeyWasConsumed;
-	case EKeyPageUp: SetSelected(iSel - rows); return EKeyWasConsumed;
-	case EKeyPageDown: SetSelected(iSel + rows); return EKeyWasConsumed;
-	case EKeyHome: SetSelected(0); return EKeyWasConsumed;
-	case EKeyEnd: SetSelected(n - 1); return EKeyWasConsumed;
-	case EKeyEnter:
-		if (n)
-			iUi.PlayIndexL(iSel);
-		return EKeyWasConsumed;
-	case EKeyBackspace:
-	case EKeyDelete:
-		iUi.HandleCommandL(EPaCmdRemove);
-		return EKeyWasConsumed;
-		}
-	return EKeyWasNotConsumed;
 	}

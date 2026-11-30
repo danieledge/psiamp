@@ -1,3 +1,5 @@
+/* Changed for PsiAmp, 29 November 2026 (RPSL 2.1(c)): economy output
+ * (mono at a divided rate). See PSIAMP-CHANGES.txt. */
 /* ***** BEGIN LICENSE BLOCK ***** 
  * Version: RCSL 1.0/RPSL 1.0 
  *  
@@ -291,6 +293,8 @@ extern "C" {
 #endif
 void PolyphaseMono(short *pcm, int *vbuf, const int *coefBase);
 void PolyphaseStereo(short *pcm, int *vbuf, const int *coefBase);
+/* PsiAmp: one channel, every step'th sample (step 2, 4 or 1) */
+void PolyphaseDecim(short *pcm, int *vbuf, const int *coefBase, int step);
 #ifdef __cplusplus
 }
 #endif

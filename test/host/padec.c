@@ -2,7 +2,9 @@
  *   padec IN.mp3|IN.wav NATIVE.wav NETBOOK.wav [LINEAR8K.wav]
  * NATIVE.wav: Helix's output as decoded (MP3 only), to compare with ffmpeg's;
  * NETBOOK.wav: what PsiAmp gives ESound.ldd (mono, 8000 a second, A-law),
- * decoded back to 16-bit, to listen to and to measure. */
+ * decoded back to 16-bit, to listen to and to measure.
+ * PA_ECONOMY=1: as the Series 5mx decodes (mono at a divided rate, the short
+ * resampling filter). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,6 +44,7 @@ int main(int argc, char **argv)
 	PaResampler rs;
 	int haveRs = 0;
 	clock_t t0;
+	int economy = getenv("PA_ECONOMY") != 0, div = 1;
 	char title[64] = "", artist[64] = "";
 	if (argc < 4) { fprintf(stderr, "usage: padec IN NATIVE.wav NETBOOK.wav\n"); return 1; }
 	buf = slurp(argv[1], &len);
@@ -53,7 +56,8 @@ int main(int argc, char **argv)
 		PaWavInfo w;
 		if (pa_wav_parse(buf, len, &w)) { fprintf(stderr, "not a WAV PsiAmp plays\n"); return 1; }
 		printf("WAV format %d, %d ch, %d Hz, %d bits\n", w.format, w.chans, w.rate, w.bits);
-		pa_rs_open(&rs, w.rate, 1152); haveRs = 1;
+		if (economy) pa_rs_open_short(&rs, w.rate, 1152); else pa_rs_open(&rs, w.rate, 1152);
+		haveRs = 1;
 		p = buf + w.dataStart;
 		{
 			int bps = w.bits / 8 * w.chans, left = w.dataLen / bps;
@@ -78,6 +82,7 @@ int main(int argc, char **argv)
 	} else {
 		HMP3Decoder h = MP3InitDecoder();
 		if (getenv("PA_BANDLIMIT")) MP3SetBandLimit(h, atoi(getenv("PA_BANDLIMIT")));   /* as PsiAmp: 4400 */
+		if (economy) MP3SetEconomy(h, 1);
 		int left, tag;
 		MP3FrameInfo fi;
 		tag = pa_id3v2_len(buf, len);
@@ -93,11 +98,14 @@ int main(int argc, char **argv)
 			if (err == ERR_MP3_INDATA_UNDERFLOW || err == ERR_MP3_MAINDATA_UNDERFLOW) { if (err == ERR_MP3_INDATA_UNDERFLOW) break; continue; }
 			if (err) { p++; left--; continue; }
 			MP3GetLastFrameInfo(h, &fi);
-			if (!haveRs) { rate = fi.samprate; chans = fi.nChans; pa_rs_open(&rs, rate, 1152); haveRs = 1;
+			if (economy) div = MP3EconomyDivisor(fi.samprate);
+			if (!haveRs) { rate = fi.samprate; chans = fi.nChans;
+				if (economy) pa_rs_open_short(&rs, rate / div, 1152); else pa_rs_open(&rs, rate, 1152);
+				haveRs = 1;
 				printf("MPEG %d layer %d, %d Hz, %d ch, %d kbps\n", fi.version, fi.layer, rate, chans, fi.bitrate / 1000); }
-			fwrite(pcm, 2, fi.outputSamps, fn); nativeBytes += fi.outputSamps * 2;
-			n = fi.outputSamps / fi.nChans;
-			pa_downmix(in, n, fi.nChans);
+			n = fi.outputSamps / fi.nChans / div;
+			fwrite(pcm, 2, economy ? n : fi.outputSamps, fn); nativeBytes += (economy ? n : fi.outputSamps) * 2;
+			if (!economy) pa_downmix(in, n, fi.nChans);
 			k = pa_rs_run(&rs, in, n, mono8k);
 			if (fl) fwrite(mono8k, 2, k, fl);
 			pa_to_alaw(mono8k, k, al, 256);
@@ -108,7 +116,7 @@ int main(int argc, char **argv)
 	}
 	printf("%d frames, %d samples at 8000 (%.2f s), %.3f s CPU on the PC\n", frames, outN, outN / 8000.0,
 		(double)(clock() - t0) / CLOCKS_PER_SEC);
-	wav_header(fn, rate ? rate : 8000, chans ? chans : 1, nativeBytes);
+	wav_header(fn, rate ? rate / div : 8000, economy ? 1 : chans ? chans : 1, nativeBytes);
 	wav_header(f8, 8000, 1, outN * 2);
 	if (fl) { wav_header(fl, 8000, 1, outN * 2); fclose(fl); }
 	fclose(fn); fclose(f8);

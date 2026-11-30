@@ -1,6 +1,10 @@
 // PSIAMP.H - PsiAmp: an MP3 and WAV player for Coda (the Psion netBook),
 // in the look of the classic skinned players of 1999.
 //
+// (0.17) On the Series 5mx (a 36 MHz ARM710T) the decoder works in its
+// economy mode: mono at a half or a quarter of the file's rate, the filter
+// bank computing only those samples, and a shorter resampling filter.
+//
 // The sound: EPOC R5 on the netBook plays only A-law at 8000 samples a
 // second, mono (ESound.ldd through RDevSound; Record does the same), so
 // every file is decoded (Helix's fixed-point MP3 decoder, helix/), mixed
@@ -29,7 +33,7 @@
 #include "pacore.h"
 
 const TUid KUidPsiAmp = { 0x01000AFA };
-_LIT(KPaVersion, "0.16");
+_LIT(KPaVersion, "0.17");
 _LIT(KPaDir, "C:\\System\\Apps\\PsiAmp\\");
 _LIT(KPaIni, "C:\\System\\Apps\\PsiAmp\\PsiAmp.ini");
 _LIT(KPaListFile, "C:\\System\\Apps\\PsiAmp\\PsiAmp.m3u");
@@ -38,6 +42,10 @@ _LIT(KPaDiagOn, "C:\\System\\Data\\PsiDiag.on");   // (0.10) Coda's debug mode: 
 _LIT(KPaSkinName, "Coda.wsz");                  // beside PsiAmp.app
 _LIT(KPaEpocName, "Epoc.wsz");                  // EPOC: in key colours, given the theme's (paskin.cpp)
 _LIT(KPaEpocSetting, "*EPOC");                  // TPaSettings::iSkin for it
+// (0.17) the Series 5mx's own skins: TPaSettings::iSkin for Dark, and for the
+// classic player (Coda.wsz in the netBook's two windows). There "" is Light
+_LIT(KPaDarkSetting, "*DARK");
+_LIT(KPaClassicSetting, "*CODA");
 _LIT(KPaSample, "Coda.mp3");                    // the sample (pkg/mksample.py), beside the program: the first playlist
 
 // ===========================================================================
@@ -60,6 +68,7 @@ class CPaEngine : public CActive
 public:
 	enum TState { EStopped, EPlaying, EPaused };
 	static CPaEngine* NewL(RFs& aFs, MPaEngineObserver& aObserver);
+	void SetEconomy(TBool aOn);                  // (0.17) a slow processor: the Series 5mx's
 	~CPaEngine();
 	// a file: its details read and decoding ready at aStartMs
 	TInt Open(const TDesC& aName, TInt aStartMs = 0);
@@ -119,9 +128,10 @@ private:
 	TInt iWritten;                               // samples decoded (from the track's start)
 	TInt iSubmitted;                             // given to the device
 	TBool iEnded;                                // the file is decoded to its end
-	// what is heard: iClockSample at iClockTime, on at 8000 a second while playing
+	// what is heard: iClockSample at iClockTick, on at 8000 a second while playing
 	TInt iClockSample;
-	TTime iClockTime;
+	TUint iClockTick;
+	TInt iPerTick;                               // (0.17) samples in a tick of the machine's
 	TBool iClockRunning;
 	TInt iBusyFrom;                              // iSubmitted when the request went out
 	// the device
@@ -160,9 +170,11 @@ public:
 private:
 	friend class CPaEngine;
 	CPaDecoder(RFs& aFs) : iFs(aFs) {}
+	TBool iEconomy;                              // (0.17)
 	void Reset();
 	void Close();                                // (0.10) Reset, and the buffers given back
 	TInt Buffers();
+	TInt Resampler(TInt aRate);                  // (0.17) made for a file at aRate
 	TInt Fill();                                 // the input buffer topped up
 	TInt OpenMp3();
 	TInt OpenWav();
@@ -263,6 +275,8 @@ private:
 // ===========================================================================
 
 class CPaAppUi;
+class CPaWideWin;                                // (0.17) the Series 5mx's (pawide.h)
+class CPaBarWin;
 
 class CPaMainWin : public CCoeControl
 	{
@@ -305,21 +319,18 @@ public:
 	void Compose();
 	void LetGo() { iFace.Free(); }
 	void ShowCurrent();                          // the selection in view
-	TInt Selected() const { return iSel; }
-	void SetSelected(TInt aIndex);
-	TKeyResponse OfferKeyEventL(const TKeyEvent& aKeyEvent, TEventCode aType);
+	TInt Rows() const;
 	void SetActive(TBool aActive) { iActive = aActive; }
 private:
 	void Draw(const TRect& aRect) const;
 	void HandlePointerEventL(const TPointerEvent& aPointerEvent);
 	TRect TextRect() const;
-	TInt Rows() const;
 	TInt RowHeight() const;
 private:
 	CPaAppUi& iUi;
 	CPaFace iFace;
 	const CFont* iFont;
-	TInt iSel, iTop;
+	TInt iTop;
 	TBool iDragWin, iDragBar;
 	TPoint iDragFrom;
 	TBool iActive;
@@ -347,6 +358,9 @@ struct TPaSettings
 	TBuf<128> iSkin;              // the .wsz in use ("": Coda)
 	};
 
+// (0.17) iSpare[1]: the Series 5mx's slim bar at the top (1) or the bottom
+const TInt KPaSpareBarTop = 1;
+
 // (0.09) iSpare[0]: the visualiser's kind (0 spectrum, 1 oscilloscope)
 // while View > Show visualiser has it off (iVisMode 2), so Preferences
 // chooses the kind and the View menu only turns it on or off
@@ -365,7 +379,20 @@ public:
 	TPaSettings& Settings() { return iSet; }
 	TInt Scale() const { return iSet.iDouble ? 2 : 1; }
 	// (0.09) Coda or EPOC, PsiAmp's own skins: they have no EQ or balance
-	TBool OwnSkin() const { return iSet.iSkin.Length() == 0 || iSet.iSkin == KPaEpocSetting; }
+	TBool OwnSkin() const { return iSet.iSkin.Length() == 0 || iSet.iSkin.Left(1) == _L("*"); }
+	// (0.17) a screen of 640 x 240 (the Series 5mx): its own layout and the bar
+	TBool Small() const { return iSmall; }
+	// (0.17) the layout in use there: Light or Dark, not a classic skin
+	TBool Wide() const { return iSmall && (iSet.iSkin.Length() == 0 || iSet.iSkin == KPaEpocSetting || iSet.iSkin == KPaDarkSetting); }
+	// (0.17) PsiAmp shown as the slim bar over the program in use
+	TBool BarShown() const { return iSmall && iPinned; }
+	void Compose(TBool aAll);                    // the player in use brought up to date
+	void ComposeList();                          // the playlist changed
+	TInt Selected() const { return iSel; }
+	void SetSelected(TInt aIndex);
+	TInt ListVersion() const { return iListVersion; }
+	void ShowBarL();                             // (0.17) as the bar, the keys left with the program under it
+	TKeyResponse PlayerKeyL(const TKeyEvent& aKeyEvent, TEventCode aType);
 	TInt Count() const { return iList->Count(); }
 	TPtrC Entry(TInt aIndex) const { return (*iList)[aIndex]; }
 	void EntryName(TInt aIndex, TDes& aName) const;
@@ -388,6 +415,7 @@ public:
 	void NextSkinL();                            // K: Coda, EPOC, then the skins found
 	TKeyResponse HandleListKeyL(const TKeyEvent& aKeyEvent);
 	TBool InFront() const { return iInFront; }
+	void SaveSettings();
 	// MPaEngineObserver
 	void EngineChanged();
 	void EngineTrackEnded();
@@ -401,7 +429,6 @@ private:
 	void ProcessMessageL(TUid aUid, const TDesC8& aParams);   // (0.10) short of memory (psimem.h)
 	TBool ProcessCommandParametersL(TApaCommand aCommand, TFileName& aDocumentName, const TDesC8& aTail);
 	void LoadSettings();
-	void SaveSettings();
 	void LoadListL(const TDesC& aM3u, TBool aAppend);
 	void ListLineL(TPtrC8 aLine, const TDesC& aM3u);
 	void SaveListL(const TDesC& aM3u);
@@ -426,6 +453,7 @@ private:
 	void CaptureKeys();
 	void ReleaseKeys();
 	void LayoutWindowsL();
+	void ApplyViews();                           // (0.17) the windows in use shown, the others not
 	void SetOnTop(TBool aOn);
 	static TInt Tick(TAny* aSelf);
 	void DoTick();
@@ -445,6 +473,11 @@ private:
 	TInt iCurrent;
 	CPaMainWin* iMain;
 	CPaListWin* iListWin;
+	CPaWideWin* iWide;                           // (0.17) the Series 5mx only
+	CPaBarWin* iBar;
+	TBool iSmall;
+	TInt iSel;                                   // the playlist's chosen line
+	TInt iListVersion;                           // (0.17) counted up when the playlist's view changes
 	TPaSettings iSet;
 	CPeriodic* iTicker;
 	TBool iInFront;
@@ -466,7 +499,7 @@ private:
 	TInt iAlarmPaused;                           // the alarm last paused for
 	TTime iAlarmPausedAt;
 	TInt iTickCount;
-	TTime iLastToggle;
+	TUint iLastToggle;
 	HBufC8* iPlayed;                             // (0.07) shuffle: the files played in this round
 	TInt iSaveErr;                               // the last settings save's result (logged once)
 	};

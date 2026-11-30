@@ -1,3 +1,5 @@
+/* Changed for PsiAmp, 29 November 2026 (RPSL 2.1(c)): economy output
+ * (mono at a divided rate). See PSIAMP-CHANGES.txt. */
 /* ***** BEGIN LICENSE BLOCK ***** 
  * Version: RCSL 1.0/RPSL 1.0 
  *  
@@ -72,7 +74,28 @@ int Subband(MP3DecInfo *mp3DecInfo, short *pcmBuf)
 	mi = (IMDCTInfo *)(mp3DecInfo->IMDCTInfoPS);
 	sbi = (SubbandInfo*)(mp3DecInfo->SubbandInfoPS);
 
-	if (mp3DecInfo->nChans == 2) {
+	if (mp3DecInfo->economy) {
+		/* PsiAmp: mono (a stereo file's channels averaged here, after the
+		 * IMDCT, so that the filter bank runs once), and only every step'th
+		 * output sample computed */
+		int step = MP3EconomyDivisor(mp3DecInfo->samprate);
+		int gb, i;
+		for (b = 0; b < BLOCK_SIZE; b++) {
+			int *x = mi->outBuf[0][b];
+			gb = mi->gb[0];
+			if (mp3DecInfo->nChans == 2) {
+				const int *y = mi->outBuf[1][b];
+				for (i = 0; i < NBANDS; i++)
+					x[i] = (x[i] >> 1) + (y[i] >> 1);
+				if (mi->gb[1] < gb)
+					gb = mi->gb[1];
+			}
+			FDCT32(x, sbi->vbuf + 0*32, sbi->vindex, (b & 0x01), gb);
+			PolyphaseDecim(pcmBuf, sbi->vbuf + sbi->vindex + VBUF_LENGTH * (b & 0x01), polyCoef, step);
+			sbi->vindex = (sbi->vindex - (b & 0x01)) & 7;
+			pcmBuf += NBANDS / step;
+		}
+	} else if (mp3DecInfo->nChans == 2) {
 		/* stereo */
 		for (b = 0; b < BLOCK_SIZE; b++) {
 			FDCT32(mi->outBuf[0][b], sbi->vbuf + 0*32, sbi->vindex, (b & 0x01), mi->gb[0]);

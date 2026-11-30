@@ -1,3 +1,5 @@
+/* Changed for PsiAmp, 29 November 2026 (RPSL 2.1(c)): economy output
+ * (mono at a divided rate). See PSIAMP-CHANGES.txt. */
 /* ***** BEGIN LICENSE BLOCK ***** 
  * Version: RCSL 1.0/RPSL 1.0 
  *  
@@ -173,6 +175,72 @@ void PolyphaseMono(short *pcm, int *vbuf, const int *coefBase)
 		*(pcm)       = ClipToShort((int)SAR64(sum1L, (32-CSHIFT)), DEF_NFRACBITS);
 		*(pcm + 2*i) = ClipToShort((int)SAR64(sum2L, (32-CSHIFT)), DEF_NFRACBITS);
 		pcm++;
+	}
+}
+
+/* PsiAmp: PolyphaseMono's outputs 0, step, 2 * step ... 32 - step only, for
+ * output at the rate divided by step (nothing may be above half that rate):
+ * 120 multiplications in place of 504 at step 4, 248 at step 2 */
+void PolyphaseDecim(short *pcm, int *vbuf, const int *coefBase, int step)
+{
+	int k, n = 32 / step;
+	const int *coef;
+	int *vb1;
+	int vLo, vHi, c1, c2;
+	Word64 sum1L, sum2L, rndVal;
+
+	rndVal = (Word64)( 1 << (DEF_NFRACBITS - 1 + (32 - CSHIFT)) );
+
+	/* output sample 0 */
+	coef = coefBase;
+	vb1 = vbuf;
+	sum1L = rndVal;
+
+	MC0M(0)
+	MC0M(1)
+	MC0M(2)
+	MC0M(3)
+	MC0M(4)
+	MC0M(5)
+	MC0M(6)
+	MC0M(7)
+
+	pcm[0] = ClipToShort((int)SAR64(sum1L, (32-CSHIFT)), DEF_NFRACBITS);
+
+	/* output sample 16 */
+	coef = coefBase + 256;
+	vb1 = vbuf + 64*16;
+	sum1L = rndVal;
+
+	MC1M(0)
+	MC1M(1)
+	MC1M(2)
+	MC1M(3)
+	MC1M(4)
+	MC1M(5)
+	MC1M(6)
+	MC1M(7)
+
+	pcm[n >> 1] = ClipToShort((int)SAR64(sum1L, (32-CSHIFT)), DEF_NFRACBITS);
+
+	/* samples k and 32 - k */
+	for (k = step; k < 16; k += step) {
+		int at = (k / step);
+		coef = coefBase + 16 * k;
+		vb1 = vbuf + 64 * k;
+		sum1L = sum2L = rndVal;
+
+		MC2M(0)
+		MC2M(1)
+		MC2M(2)
+		MC2M(3)
+		MC2M(4)
+		MC2M(5)
+		MC2M(6)
+		MC2M(7)
+
+		pcm[at]     = ClipToShort((int)SAR64(sum1L, (32-CSHIFT)), DEF_NFRACBITS);
+		pcm[n - at] = ClipToShort((int)SAR64(sum2L, (32-CSHIFT)), DEF_NFRACBITS);
 	}
 }
 

@@ -1,4 +1,6 @@
-/* Changed for PsiAmp, 16 November 2026 (RPSL 2.1(c)): MP3SetBandLimit, and the
+/* Changed for PsiAmp, 29 November 2026 (RPSL 2.1(c)): MP3SetEconomy (mono
+ * output at a divided rate). See PSIAMP-CHANGES.txt.
+ * Changed for PsiAmp, 16 November 2026 (RPSL 2.1(c)): MP3SetBandLimit, and the
  * spectrum above it dropped after Huffman decoding. See PSIAMP-CHANGES.txt. */
 /* ***** BEGIN LICENSE BLOCK ***** 
  * Version: RCSL 1.0/RPSL 1.0 
@@ -195,6 +197,19 @@ void MP3SetBandLimit(HMP3Decoder hMP3Decoder, int hz)
 	MP3DecInfo *mp3DecInfo = (MP3DecInfo *)hMP3Decoder;
 	if (mp3DecInfo)
 		mp3DecInfo->bandLimitHz = hz;
+}
+
+void MP3SetEconomy(HMP3Decoder hMP3Decoder, int on)
+{
+	MP3DecInfo *mp3DecInfo = (MP3DecInfo *)hMP3Decoder;
+	if (mp3DecInfo)
+		mp3DecInfo->economy = on;
+}
+
+/* PsiAmp: the divisor that still leaves about 8000 samples a second or more */
+int MP3EconomyDivisor(int samprate)
+{
+	return samprate >= 44100 ? 4 : samprate >= 16000 ? 2 : 1;
 }
 
 void MP3GetLastFrameInfo(HMP3Decoder hMP3Decoder, MP3FrameInfo *mp3FrameInfo)
@@ -452,6 +467,12 @@ int MP3Decode(HMP3Decoder hMP3Decoder, unsigned char **inbuf, int *bytesLeft, sh
 			if (mp3DecInfo->bandLimitHz > 0 && mp3DecInfo->samprate > 0) {
 				HuffmanInfo *hi = (HuffmanInfo *)mp3DecInfo->HuffmanInfoPS;
 				int lim = ((mp3DecInfo->bandLimitHz * 1152 / mp3DecInfo->samprate) / 18 + 2) * 18;
+				/* PsiAmp economy: nothing above half the output's rate */
+				if (mp3DecInfo->economy) {
+					int most = MAX_NSAMP / MP3EconomyDivisor(mp3DecInfo->samprate);
+					if (lim > most)
+						lim = most;
+				}
 				if (lim < MAX_NSAMP && hi->nonZeroBound[ch] > lim) {
 					int i;
 					for (i = lim; i < hi->nonZeroBound[ch]; i++)
@@ -494,7 +515,9 @@ int MP3Decode(HMP3Decoder hMP3Decoder, unsigned char **inbuf, int *bytesLeft, sh
 			time = systime_get();
 		#endif
 		/* subband transform - if stereo, interleaves pcm LRLRLR */
-		if (Subband(mp3DecInfo, outbuf + gr*mp3DecInfo->nGranSamps*mp3DecInfo->nChans) < 0) {
+		if (Subband(mp3DecInfo, outbuf + gr * (mp3DecInfo->economy ?
+				mp3DecInfo->nGranSamps / MP3EconomyDivisor(mp3DecInfo->samprate) :
+				mp3DecInfo->nGranSamps * mp3DecInfo->nChans)) < 0) {
 			MP3ClearBadFrame(mp3DecInfo, outbuf);
 			return ERR_MP3_INVALID_SUBBAND;			
 		}

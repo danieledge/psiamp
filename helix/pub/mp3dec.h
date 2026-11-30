@@ -1,4 +1,6 @@
-/* Changed for PsiAmp, 16 November 2026 (RPSL 2.1(c)): MP3SetBandLimit added.
+/* Changed for PsiAmp, 29 November 2026 (RPSL 2.1(c)): MP3SetEconomy and
+ * MP3EconomyDivisor added. See PSIAMP-CHANGES.txt.
+ * Changed for PsiAmp, 16 November 2026 (RPSL 2.1(c)): MP3SetBandLimit added.
  * See PSIAMP-CHANGES.txt. */
 /* ***** BEGIN LICENSE BLOCK ***** 
  * Version: RCSL 1.0/RPSL 1.0 
@@ -127,6 +129,12 @@ void MP3GetLastFrameInfo(HMP3Decoder hMP3Decoder, MP3FrameInfo *mp3FrameInfo);
 /* PsiAmp: decode only up to about hz (0: everything): the spectrum above is
  * dropped before dequantising, which the netBook's 8 kHz output cannot use */
 void MP3SetBandLimit(HMP3Decoder hMP3Decoder, int hz);
+/* PsiAmp: for a slow machine (on != 0): the output is mono, at the file's
+ * rate divided by MP3EconomyDivisor(rate), the filter bank computing only
+ * the samples kept; the spectrum above half that rate is dropped.
+ * MP3GetLastFrameInfo describes the output */
+void MP3SetEconomy(HMP3Decoder hMP3Decoder, int on);
+int MP3EconomyDivisor(int samprate);
 int MP3GetNextFrameInfo(HMP3Decoder hMP3Decoder, MP3FrameInfo *mp3FrameInfo, unsigned char *buf);
 int MP3FindSyncWord(unsigned char *buf, int nBytes);
 

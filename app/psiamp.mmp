@@ -10,7 +10,7 @@ TARGETPATH    \system\apps\psiamp
 PROJECT       ptproj
 SUBPROJECT    psiamp
 
-SOURCE        psiamp.cpp paengine.cpp paskin.cpp paview.cpp pashim.cpp
+SOURCE        psiamp.cpp paengine.cpp paskin.cpp paview.cpp pawide.cpp pashim.cpp
 RESOURCE      psiamp.rss
 
 USERINCLUDE   \ptproj\psiamp

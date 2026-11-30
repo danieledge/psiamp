@@ -15,14 +15,14 @@ static int gcd(int a, int b)
 
 /* the kernel at u from its centre, in 1/256 of a table step (1/PA_KSTEPS
  * of an output sample) */
-static int kernel_at(int u)
+static int kernel_at(const PaResampler *r, int u)
 {
 	int i, f;
 	if (u < 0) u = -u;
 	i = u >> 8;                  /* PA_KSTEPS is 256 */
 	f = u & 255;
-	if (i >= PA_KLEN - 1) return 0;
-	return paKernel[i] + (((paKernel[i + 1] - paKernel[i]) * f) >> 8);
+	if (i >= r->klen - 1) return 0;
+	return r->kernel[i] + (((r->kernel[i + 1] - r->kernel[i]) * f) >> 8);
 }
 
 /* Output n is at input time n * down / up. Its taps are the input samples
@@ -30,7 +30,7 @@ static int kernel_at(int u)
  * kernel is in output samples, so an input sample k input samples from the
  * output's time is k * up / down output samples away. Each phase's taps are
  * scaled to sum to 1 << 14, so the gain does not ripple from phase to phase. */
-int pa_rs_open(PaResampler *r, int inRate, int maxBlock)
+static int rs_open(PaResampler *r, int inRate, int maxBlock, int khalf)
 {
 	int g, half, ph, j, sum, *raw;
 	r->inRate = inRate;
@@ -62,7 +62,7 @@ int pa_rs_open(PaResampler *r, int inRate, int maxBlock)
 		r->down = bestDown / g;
 		}
 	}
-	half = (PA_KHALF * r->down + r->up - 1) / r->up;    /* input samples each side */
+	half = (khalf * r->down + r->up - 1) / r->up;    /* input samples each side */
 	if (r->up == r->down) half = 1;
 	r->taps = 2 * half;
 	r->coef = (short *)pa_alloc(r->up * r->taps * 2);
@@ -87,7 +87,7 @@ int pa_rs_open(PaResampler *r, int inRate, int maxBlock)
 			 * PA_KHALF * down, so d * 65536 overflows from down 1639
 			 * (|d| * 256 stays small: down is at most 96000 * 320 / 8000) */
 			int q = (d * PA_KSTEPS) / r->down, rem = (d * PA_KSTEPS) % r->down;
-			raw[j] = kernel_at(q * 256 + (rem * 256) / r->down);
+			raw[j] = kernel_at(r, q * 256 + (rem * 256) / r->down);
 			sum += raw[j];
 		}
 		for (j = 0; j < r->taps; j++)
@@ -96,6 +96,20 @@ int pa_rs_open(PaResampler *r, int inRate, int maxBlock)
 	pa_free(raw);
 	pa_rs_reset(r);
 	return 0;
+}
+
+int pa_rs_open(PaResampler *r, int inRate, int maxBlock)
+{
+	r->kernel = paKernel;
+	r->klen = PA_KLEN;
+	return rs_open(r, inRate, maxBlock, PA_KHALF);
+}
+
+int pa_rs_open_short(PaResampler *r, int inRate, int maxBlock)
+{
+	r->kernel = paKernelShort;
+	r->klen = PA_SLEN;
+	return rs_open(r, inRate, maxBlock, PA_SHALF);
 }
 
 void pa_rs_close(PaResampler *r)

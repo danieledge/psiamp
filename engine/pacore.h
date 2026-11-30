@@ -31,10 +31,15 @@ typedef struct PaResampler {
 	int histMax;
 	int phase;             /* (output n * down) mod up for the next output */
 	int pos;               /* where in hist the next output's taps start */
+	const short *kernel;   /* the low-pass used, and its length */
+	int klen;
 } PaResampler;
 
 /* 0, or -1 with no memory. maxBlock: the most mono samples given at once */
 int pa_rs_open(PaResampler *r, int inRate, int maxBlock);
+/* the same with the short kernel (less than a third of the taps), for a
+ * slow machine */
+int pa_rs_open_short(PaResampler *r, int inRate, int maxBlock);
 void pa_rs_close(PaResampler *r);
 void pa_rs_reset(PaResampler *r);     /* forget the history (a seek) */
 /* n mono samples in; output samples written to out (room for

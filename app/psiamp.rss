@@ -61,6 +61,7 @@ RESOURCE HOTKEYS r_pa_hotkeys
 		HOTKEY { command=EPaCmdShuffle; key='x'; },
 		HOTKEY { command=EPaCmdRepeat; key='r'; },
 		HOTKEY { command=EPaCmdHelp; key='h'; },
+		HOTKEY { command=EPaCmdBar; key='w'; },        // (0.17) the Series 5mx's slim bar
 		HOTKEY { command=EPaCmdAbout; key='a'; }
 		};
 	}
@@ -106,6 +107,8 @@ RESOURCE MENU_PANE r_pa_view_menu
 		{
 		MENU_ITEM { command=EPaCmdPlaylist; txt="Show playlist"; flags=EEikMenuItemCheckBox; },
 		MENU_ITEM { command=EPaCmdDouble; txt="Double size"; flags=EEikMenuItemCheckBox; },
+		// (0.17) the Series 5mx only (deleted elsewhere)
+		MENU_ITEM { command=EPaCmdBar; txt="Show as bar"; },
 		MENU_ITEM { command=EPaCmdVisualiser; txt="Show visualiser"; flags=EEikMenuItemCheckBox; },
 		MENU_ITEM { command=EPaCmdOnTop; txt="Keep on top"; flags=EEikMenuItemCheckBox|EEikMenuItemSeparatorAfter; },
 		MENU_ITEM { cascade=r_pa_skin_menu; txt="Skin"; }

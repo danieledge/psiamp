@@ -23,6 +23,7 @@
 #include <t32alm.h>
 #include <psiamp.rsg>
 #include "psiamp.h"
+#include "pawide.h"
 #include "psihelp.h"                 // Tools > Help on PsiAmp (Coda's Help dialog)
 #include "psisafe.h"                 // settings written beside, then put in place
 #include "psierr.h"                  // an error as words for a message (0.12: psion-core's, build.sh copies it)
@@ -35,6 +36,7 @@ static const TPaKey KPaKeys[4] = { { 'A', 'A' - '@' }, { 'X', 'X' - '@' }, { 'Z'
 const TUint KPaKeyMods = EModifierCtrl | EModifierFunc;
 const TUint KPaKeyMask = EModifierCtrl | EModifierFunc | EModifierShift;
 const TInt KPaMaxSkins = 5;           // (Coda, EPOC, these and Other skin: 8 items, a menu's most)
+const TInt KPaMaxSkinsSmall = 4;      // (0.17) the Series 5mx: Light, Dark, Classic, these and Other skin
 
 // ===========================================================================
 // Dialogs
@@ -76,6 +78,50 @@ static const TPsiHelpTopic KPaHelp[] =
 	  "The netBook plays only 8 kHz mono sound. PsiAmp converts all files. "
 	  "Tools > Speed test says how much of the processor playing the "
 	  "file takes." },
+	};
+
+// (0.17) the Series 5mx's: its layout, the bar and what its processor manages
+static const TPsiHelpTopic KPaHelpSmall[] =
+	{
+	{ "Playing",
+	  "PsiAmp plays MP3 and WAV files and M3U playlists. Tap one on the System screen, or use "
+	  "File > Open file (Ctrl+O) or Open folder (Shift+Ctrl+O). Add file and Add folder put more on "
+	  "the playlist.\n\n"
+	  "The buttons play, pause and stop; so do Space, X, C and V. Left and Right move 5 s in the "
+	  "track, Ctrl+Left and Ctrl+Right (or Z and B) go to the previous and next track, and + and - "
+	  "set the volume. Play > Go to time (Ctrl+G) goes to a time in the track.\n\n"
+	  "Shuffle (Shift+Ctrl+X) and Repeat (Shift+Ctrl+R) are on the Play menu. With Repeat off, "
+	  "PsiAmp stops at the end of the playlist, shuffled or not." },
+	{ "The playlist",
+	  "The playlist is beside the player. Up and Down choose a file. Enter plays it and Del takes it "
+	  "off. With the pen, one tap chooses and a second plays. ADD, REM, MISC and LIST open menus. "
+	  "SHUF and REP turn Shuffle and Repeat on or off.\n\n"
+	  "File > Save playlist (Ctrl+S) saves it as an M3U file. PsiAmp keeps its playlist and the "
+	  "place in the track for next time." },
+	{ "The bar",
+	  "View > Show as bar (Ctrl+M or Shift+Ctrl+W) shows PsiAmp as a bar along the bottom of the "
+	  "screen. So do W and the title bar's middle button. The program used before PsiAmp gets the "
+	  "keys.\n\n"
+	  "Tap the arrow on the bar to open the player. Tap the line to put the bar away. The music "
+	  "plays on. Drag the title on the bar to move it to the top or the bottom.\n\n"
+	  "With View > Keep on top on, the bar shows whenever another program is in front." },
+	{ "In other programs",
+	  "Press Esc or tap the minimise button to play in the background. PsiAmp's close button, "
+	  "or File > Close (Ctrl+E), ends it.\n\n"
+	  "From any program, Ctrl+Fn+A shows PsiAmp or puts it away. From the bar it opens the player. "
+	  "Ctrl+Fn+X plays or pauses, Ctrl+Fn+Z goes to the previous track and Ctrl+Fn+B to the next. "
+	  "Tools > Preferences (Ctrl+K) turns these keys off.\n\n"
+	  "While it plays, the Psion stays on. PsiAmp pauses for an alarm." },
+	{ "Skins",
+	  "View > Skin chooses the look. Light and Dark fill the screen. Classic is a smaller player "
+	  "with the playlist under it.\n\n"
+	  "A Winamp 2 skin (a .wsz file) in a Skins folder on the Internal disk or the card uses the "
+	  "classic player. Other skin opens any other. K in the player goes round them.\n\n"
+	  "In the classic player, View > Double size (Ctrl+M) switches between the two sizes." },
+	{ "The sound",
+	  "PsiAmp plays 8 kHz mono sound and converts all files. MP3 files at 22 kHz or lower, in "
+	  "mono, ask least of the Series 5mx. Tools > Speed test says how much of the processor "
+	  "playing the file takes." },
 	};
 
 // Coda's About (the same layout in every Coda program): the name and
@@ -218,6 +264,8 @@ CPaAppUi::~CPaAppUi()
 		delete iMain;
 		}
 	delete iListWin;
+	delete iWide;
+	delete iBar;
 	delete iEngine;
 	delete iSkin;
 	delete iList;
@@ -237,10 +285,14 @@ void CPaAppUi::ConstructL()
 	iList = new(ELeave) CDesCArrayFlat(256);
 	iTitles = new(ELeave) CDesCArrayFlat(256);
 	iSkins = new(ELeave) CDesCArrayFlat(4);
+	TSize screen = iEikonEnv->ScreenDevice()->SizeInPixels();
+	iSmall = screen.iWidth >= 640 && screen.iHeight < 400;
 	LoadSettings();
 	TEntry diag;
 	iLogOn = iCoeEnv->FsSession().Entry(KPaDiagOn, diag) == KErrNone;
 	iEngine = CPaEngine::NewL(iCoeEnv->FsSession(), *this);
+	// (0.17) the Series 5mx's 36 MHz processor (the screen says which machine)
+	iEngine->SetEconomy(iSmall);
 	iEngine->SetVolume(iSet.iVolume);
 	// the skin: the one chosen, else Coda (beside the program). Only one is
 	// kept: Coda is opened again while another skin is read, for the parts
@@ -250,7 +302,7 @@ void CPaAppUi::ConstructL()
 	TRAP(err, SetSkinL(chosen, EFalse));
 	if (!iSkin)
 		User::Leave(KErrNoMemory);
-	if (!iSkin->Sheet(CPaSkin::EMain).iPix)
+	if (!Wide() && !iSkin->Sheet(CPaSkin::EMain).iPix)
 		{
 		// (0.07) not even Coda: said (the window says so too)
 		Log(_L("no skin could be read"));
@@ -285,9 +337,25 @@ void CPaAppUi::ConstructL()
 	iMain->ConstructL();
 	iListWin = new(ELeave) CPaListWin(*this);
 	iListWin->ConstructL();
+	if (iSmall)
+		{
+		iWide = new(ELeave) CPaWideWin(*this);
+		iWide->ConstructL();
+		iBar = new(ELeave) CPaBarWin(*this);
+		iBar->ConstructL();
+		}
+	if (Wide())
+		{
+		// (0.17) Light and Dark: the classic windows' pictures let go
+		iMain->LetGo();
+		iListWin->LetGo();
+		}
 	AddToStackL(iMain);
 	LayoutWindowsL();
-	iTicker = CPeriodic::NewL(CActive::EPriorityLow);
+	// (0.17) on the Series 5mx the decoder may take nearly all of the
+	// processor: the display's tick is above it there, or the time stood
+	// still while the music played
+	iTicker = CPeriodic::NewL(iSmall ? CActive::EPriorityStandard : CActive::EPriorityLow);
 	iKeeper = CPeriodic::NewL(CActive::EPriorityLow);
 	iAlarmsOpen = iAlarms.Connect() == KErrNone;
 	CaptureKeys();
@@ -303,8 +371,8 @@ void CPaAppUi::ConstructL()
 			iTitles->InsertL(iCurrent, iEngine->Title());
 			}
 		}
-	iListWin->SetSelected(iCurrent);
-	iMain->Compose(ETrue);
+	SetSelected(iCurrent);
+	Compose(ETrue);
 	iReady = ETrue;
 	// (0.10) on the memory watcher's list: PsiAmp takes "trim" and "sleep"
 	// (ProcessMessageL). Not there (an older Coda): nothing changes
@@ -663,8 +731,8 @@ void CPaAppUi::OpenFileL(const TDesC& aFileName)
 			// it (a later Del used the old list's place: E32USER-CBase 21)
 			// and it is not saved over the playlist kept on the disk
 			iListOk = EFalse;
-			iListWin->SetSelected(0);
-			iListWin->Compose();
+			SetSelected(0);
+			ComposeList();
 			iEikonEnv->InfoMsg(_L("Cannot read this playlist"));
 			return;
 			}
@@ -677,7 +745,7 @@ void CPaAppUi::OpenFileL(const TDesC& aFileName)
 		AddFileL(aFileName);
 		}
 	iListOk = ETrue;                             // (a new list: saved at the end)
-	iListWin->SetSelected(0);
+	SetSelected(0);
 	if (iList->Count())
 		PlayIndexL(0);
 	ShowL();
@@ -763,8 +831,8 @@ void CPaAppUi::PlayIndexL(TInt aIndex, TInt aStartMs)
 			iTitles->InsertL(aIndex, iEngine->Title());
 			MarkPlayed(aIndex);
 			iEngine->Play();
-			iListWin->SetSelected(aIndex);
-			iMain->Compose(ETrue);
+			SetSelected(aIndex);
+			Compose(ETrue);
 			StartTicks();
 			return;
 			}
@@ -812,9 +880,9 @@ void CPaAppUi::PlayIndexL(TInt aIndex, TInt aStartMs)
 	if (failed >= KPaMaxTries && failed < n && aIndex < n)
 		iCurrent = aIndex;                       // (the first not tried: Play goes on from it)
 	if (n)
-		iListWin->SetSelected(iCurrent);
+		SetSelected(iCurrent);
 	iEngine->Close();
-	iMain->Compose(ETrue);
+	Compose(ETrue);
 	}
 
 void CPaAppUi::NextL(TBool aUser)
@@ -835,8 +903,8 @@ void CPaAppUi::NextL(TBool aUser)
 				{
 				iEngine->Stop();
 				ForgetPlayed();                  // (Play again: a new round)
-				iMain->Compose(ETrue);
-				iListWin->Compose();
+				Compose(ETrue);
+				ComposeList();
 				return;
 				}
 			ForgetPlayed();
@@ -859,8 +927,8 @@ void CPaAppUi::NextL(TBool aUser)
 			{
 			// the end of the list: stopped, at its start
 			iEngine->Stop();
-			iMain->Compose(ETrue);
-			iListWin->Compose();
+			Compose(ETrue);
+			ComposeList();
 			return;
 			}
 		next = 0;
@@ -930,9 +998,9 @@ void CPaAppUi::PrevL()
 // the emulator sometimes delivers a key twice)
 TBool CPaAppUi::TooSoon()
 	{
-	TTime now;
-	now.UniversalTime();
-	TBool soon = now.MicroSecondsFrom(iLastToggle) < TTimeIntervalMicroSeconds(TInt64(400000));
+	// (0.17) in ticks (1/64 s): the time of day can be moved under it
+	TUint now = User::TickCount();
+	TBool soon = now - iLastToggle < 26;
 	if (!soon)
 		iLastToggle = now;
 	return soon;
@@ -967,9 +1035,9 @@ void CPaAppUi::EngineChanged()
 	if (iTicker)
 		StartTicks();
 	if (iMain)
-		iMain->Compose(ETrue);
+		Compose(ETrue);
 	if (iListWin)
-		iListWin->Compose();
+		ComposeList();
 	}
 
 void CPaAppUi::EngineTrackEnded()
@@ -986,9 +1054,31 @@ void CPaAppUi::EngineMessage(const TDesC& aText)
 
 // ---- the windows ----------------------------------------------------------
 
+// (0.17) one place for what is seen: the bar when PsiAmp is over another
+// program on the Series 5mx; else its layout there; else the player and,
+// unless it is kept on top, the playlist (as before)
+void CPaAppUi::ApplyViews()
+	{
+	TBool bar = BarShown();
+	TBool wide = Wide();
+	TBool classic = !bar && !wide && !iAway;
+	if (iBar)
+		{
+		iBar->MakeVisible(bar);
+		iWide->MakeVisible(wide && !bar);
+		}
+	iMain->MakeVisible(classic);
+	iListWin->MakeVisible(classic && iSet.iPlaylist != 0 && !iPinned);
+	}
+
 void CPaAppUi::LayoutWindowsL()
 	{
-	TInt s = Scale();
+	if (Wide())
+		{
+		ApplyViews();
+		iWide->Repaint();
+		return;
+		}
 	iMain->LayoutL();
 	iListWin->LayoutL();
 	TSize scr = iEikonEnv->ScreenDevice()->SizeInPixels();
@@ -1007,11 +1097,53 @@ void CPaAppUi::LayoutWindowsL()
 	iListWin->SetPosition(l);
 	iSet.iMainX = m.iX; iSet.iMainY = m.iY;
 	iSet.iListX = l.iX; iSet.iListY = l.iY;
-	iListWin->MakeVisible(iSet.iPlaylist != 0);
+	ApplyViews();
 	iMain->DrawNow();
 	if (iSet.iPlaylist)
 		iListWin->DrawNow();
-	(void)s;
+	}
+
+// (0.17) the player in use brought up to date: aAll after a change of track,
+// state or skin (the classic window composes itself whole; the others draw
+// only what differs)
+void CPaAppUi::Compose(TBool aAll)
+	{
+	if (!iMain)
+		return;
+	if (BarShown())
+		iBar->Update();
+	else if (Wide())
+		iWide->Update();
+	else
+		iMain->Compose(aAll);
+	}
+
+void CPaAppUi::ComposeList()
+	{
+	if (!iListWin)
+		return;
+	iListVersion++;
+	if (BarShown())
+		return;
+	if (Wide())
+		iWide->Update();
+	else
+		iListWin->Compose();
+	}
+
+void CPaAppUi::SetSelected(TInt aIndex)
+	{
+	TInt n = Count();
+	if (aIndex >= n) aIndex = n - 1;
+	if (aIndex < 0) aIndex = 0;
+	iSel = aIndex;
+	if (!iListWin)
+		return;
+	if (iWide)
+		iWide->ShowSelected();
+	if (!Wide())
+		iListWin->ShowCurrent();
+	ComposeList();
 	}
 
 // a window dragged by its title bar; the playlist goes with the player when
@@ -1054,37 +1186,161 @@ void CPaAppUi::PopupL(TInt aResource, const TPoint& aScreenPos)
 	LaunchPopupMenuL(aResource, aScreenPos, EPopupTargetBottomLeft);
 	}
 
+// the playlist's keys: Up, Down, a page, the ends, Enter and Del
 TKeyResponse CPaAppUi::HandleListKeyL(const TKeyEvent& aKeyEvent)
 	{
-	return iListWin->OfferKeyEventL(aKeyEvent, EEventKey);
+	TInt n = Count();
+	TInt rows = Wide() ? iWide->Rows() : iListWin->Rows();
+	switch (aKeyEvent.iCode)
+		{
+	case EKeyUpArrow: SetSelected(iSel - 1); return EKeyWasConsumed;
+	case EKeyDownArrow: SetSelected(iSel + 1); return EKeyWasConsumed;
+	case EKeyPageUp: SetSelected(iSel - rows); return EKeyWasConsumed;
+	case EKeyPageDown: SetSelected(iSel + rows); return EKeyWasConsumed;
+	case EKeyHome: SetSelected(0); return EKeyWasConsumed;
+	case EKeyEnd: SetSelected(n - 1); return EKeyWasConsumed;
+	case EKeyEnter:
+		if (n)
+			PlayIndexL(iSel);
+		return EKeyWasConsumed;
+	case EKeyBackspace:
+	case EKeyDelete:
+		HandleCommandL(EPaCmdRemove);
+		return EKeyWasConsumed;
+		}
+	return EKeyWasNotConsumed;
 	}
 
-// K in the player: the next skin (Coda, EPOC, then those found), named
+// the player's keys, whichever layout is in use
+TKeyResponse CPaAppUi::PlayerKeyL(const TKeyEvent& aKeyEvent, TEventCode aType)
+	{
+	if (aType != EEventKey)
+		return EKeyWasNotConsumed;
+	TUint code = aKeyEvent.iCode;
+	TUint mods = aKeyEvent.iModifiers;
+	TBool ctrl = (mods & EModifierCtrl) != 0;
+	CPaEngine& e = *iEngine;
+	// a key held down repeats only where that makes sense (moving, the
+	// volume, the playlist's arrows): not the ones that switch something
+	if (aKeyEvent.iRepeats && code != EKeyLeftArrow && code != EKeyRightArrow && code != EKeyUpArrow &&
+		code != EKeyDownArrow && code != EKeyPageUp && code != EKeyPageDown && code != '+' && code != '=' && code != '-')
+		return EKeyWasConsumed;
+	switch (code)
+		{
+	case EKeyEscape:
+		HideL();
+		return EKeyWasConsumed;
+	case ' ':
+		PlayPauseL();
+		return EKeyWasConsumed;
+	case EKeyLeftArrow:
+		if (ctrl)
+			HandleCommandL(EPaCmdPrev);
+		else if (e.IsOpen())
+			e.SeekMs(e.PositionMs() - 5000);
+		Compose(EFalse);
+		return EKeyWasConsumed;
+	case EKeyRightArrow:
+		if (ctrl)
+			HandleCommandL(EPaCmdNext);
+		else if (e.IsOpen())
+			e.SeekMs(e.PositionMs() + 5000);
+		Compose(EFalse);
+		return EKeyWasConsumed;
+	case EKeyUpArrow:
+	case EKeyDownArrow:
+	case EKeyPageUp:
+	case EKeyPageDown:
+	case EKeyHome:
+	case EKeyEnd:
+	case EKeyEnter:
+	case EKeyBackspace:
+	case EKeyDelete:
+		if ((Wide() || iSet.iPlaylist) && !ctrl)
+			return HandleListKeyL(aKeyEvent);
+		if (code == EKeyUpArrow || code == EKeyDownArrow)
+			{
+			SetVolume(iSet.iVolume + (code == EKeyUpArrow ? 5 : -5));
+			Compose(EFalse);
+			return EKeyWasConsumed;
+			}
+		if (code == EKeyEnter)
+			{
+			HandleCommandL(EPaCmdPlay);
+			return EKeyWasConsumed;
+			}
+		return EKeyWasNotConsumed;
+	case '+':
+	case '=':
+		SetVolume(iSet.iVolume + 5);
+		Compose(EFalse);
+		return EKeyWasConsumed;
+	case '-':
+		SetVolume(iSet.iVolume - 5);
+		Compose(EFalse);
+		return EKeyWasConsumed;
+		}
+	if (ctrl)
+		return EKeyWasNotConsumed;
+	// the classic players' keys
+	switch (code >= 'A' && code <= 'Z' ? code + 32 : code)
+		{
+	case 'z': HandleCommandL(EPaCmdPrev); return EKeyWasConsumed;
+	case 'x': HandleCommandL(EPaCmdPlay); return EKeyWasConsumed;
+	case 'c': HandleCommandL(EPaCmdPause); return EKeyWasConsumed;
+	case 'v': HandleCommandL(EPaCmdStop); return EKeyWasConsumed;
+	case 'b': HandleCommandL(EPaCmdNext); return EKeyWasConsumed;
+	case 's': HandleCommandL(EPaCmdShuffle); return EKeyWasConsumed;
+	case 'r': HandleCommandL(EPaCmdRepeat); return EKeyWasConsumed;
+	case 'l': HandleCommandL(EPaCmdOpenFile); return EKeyWasConsumed;
+	case 'j': HandleCommandL(EPaCmdGoTo); return EKeyWasConsumed;
+	case 'k': NextSkinL(); return EKeyWasConsumed;
+	case 'w':
+		if (!iSmall)
+			break;
+		HandleCommandL(EPaCmdBar);               // (0.17) the bar, as the players' Ctrl+W
+		return EKeyWasConsumed;
+		}
+	return EKeyWasNotConsumed;
+	}
+
+// K in the player: the next skin (Coda, EPOC, then those found), named.
+// (0.17) On the Series 5mx: Light, Dark, Classic, then those found
 void CPaAppUi::NextSkinL()
 	{
 	FindSkinsL();
-	TInt at = 0;                                     // 0 Coda, 1 EPOC, 2.. the skins found
-	if (iSet.iSkin == KPaEpocSetting)
+	TInt own = iSmall ? 3 : 2;                       // the skins of PsiAmp's own
+	TInt at = 0;
+	if (iSmall && iSet.iSkin == KPaDarkSetting)
+		at = 1;
+	else if (iSmall && iSet.iSkin == KPaClassicSetting)
+		at = 2;
+	else if (!iSmall && iSet.iSkin == KPaEpocSetting)
 		at = 1;
 	else
 		for (TInt k = 0; k < iSkins->Count(); k++)
 			if (!(*iSkins)[k].CompareF(iSet.iSkin))
-				at = k + 2;
-	at = (at + 1) % (iSkins->Count() + 2);
+				at = k + own;
+	at = (at + 1) % (iSkins->Count() + own);
 	TBuf<64> name;
 	if (at == 0)
 		{
 		SetSkinL(KNullDesC, ETrue);
-		name = _L("Coda");
+		name = iSmall ? _L("Light") : _L("Coda");
 		}
 	else if (at == 1)
 		{
-		SetSkinL(KPaEpocSetting, ETrue);
-		name = _L("EPOC");
+		SetSkinL(iSmall ? TPtrC(KPaDarkSetting) : TPtrC(KPaEpocSetting), ETrue);
+		name = iSmall ? _L("Dark") : _L("EPOC");
+		}
+	else if (at < own)
+		{
+		SetSkinL(KPaClassicSetting, ETrue);
+		name = _L("Classic");
 		}
 	else
 		{
-		TFileName f((*iSkins)[at - 2]);
+		TFileName f((*iSkins)[at - own]);
 		SetSkinL(f, ETrue);
 		TParsePtrC p(f);
 		name = PaLeft(p.Name(), 50);
@@ -1100,7 +1356,7 @@ void CPaAppUi::ToggleVisL()
 	if (iSet.iVisMode != 2 && (iSet.iVisMode + 1) % 3 == 2)
 		iSet.iSpare[KPaSpareVisKind] = iSet.iVisMode;     // (0.09: kept for View > Show visualiser)
 	iSet.iVisMode = (iSet.iVisMode + 1) % 3;
-	iMain->Compose(EFalse);
+	Compose(EFalse);
 	}
 
 // ---- in front, put away, kept on top ----------------------------------------
@@ -1110,25 +1366,44 @@ void CPaAppUi::SetOnTop(TBool aOn)
 	RWindowGroup& wg = iCoeEnv->RootWin();
 	if (aOn == iPinned)
 		return;
+	// (0.17) on the Series 5mx, over another program is the slim bar: the
+	// player would cover the whole screen there
+	if (aOn && !iSmall && !TakeBackL())
+		return;
 	iPinned = aOn;
 	if (aOn)
 		{
-		// over every program, without taking the keys from the one in use
-		if (!TakeBackL())
+		if (iSmall)
 			{
-			iPinned = EFalse;
-			return;
+			iBar->Place();
+			ApplyViews();
+			iBar->Repaint();
 			}
+		// over every program, without taking the keys from the one in use
 		wg.EnableReceiptOfFocus(EFalse);
 		wg.SetOrdinalPosition(0, ECoeWinPriorityAlwaysAtFront);
-		iListWin->MakeVisible(EFalse);
+		ApplyViews();
 		}
 	else
 		{
 		wg.SetOrdinalPosition(wg.OrdinalPosition(), ECoeWinPriorityNormal);
 		wg.EnableReceiptOfFocus(ETrue);
-		iListWin->MakeVisible(iSet.iPlaylist != 0);
+		ApplyViews();
 		}
+	}
+
+// (0.17) the Series 5mx: PsiAmp as the slim bar along the bottom, over the
+// program that was in use before it, which gets the keys
+void CPaAppUi::ShowBarL()
+	{
+	if (!iSmall)
+		return;
+	iHidden = EFalse;
+	SetOnTop(ETrue);
+	// the classic skin's pictures are not needed by the bar
+	LetGo();
+	Compose(ETrue);
+	StartTicks();
 	}
 
 void CPaAppUi::ShowL()
@@ -1146,6 +1421,19 @@ void CPaAppUi::ShowL()
 void CPaAppUi::HideL()
 	{
 	iHidden = ETrue;
+	if (BarShown())
+		{
+		// (0.17) the bar put away: to the back first, so the player does
+		// not flash up over the program in use
+		RWindowGroup& wg = iCoeEnv->RootWin();
+		iPinned = EFalse;
+		wg.SetOrdinalPosition(-1, ECoeWinPriorityNormal);
+		wg.EnableReceiptOfFocus(ETrue);
+		LetGo();
+		ApplyViews();
+		StartTicks();
+		return;
+		}
 	SetOnTop(EFalse);
 	TApaTask me(iCoeEnv->WsSession());
 	me.SetWgId(iCoeEnv->RootWin().Identifier());
@@ -1177,10 +1465,11 @@ void CPaAppUi::HandleForegroundEventL(TBool aForeground)
 		SetOnTop(EFalse);
 	else if (iSet.iOnTop && !iHidden)
 		SetOnTop(ETrue);
-	if (!aForeground && !iPinned)
+	if (!aForeground && (!iPinned || iSmall))
 		LetGo();
-	iMain->Compose(ETrue);
-	iListWin->Compose();
+	ApplyViews();
+	Compose(ETrue);
+	ComposeList();
 	StartTicks();
 	}
 
@@ -1215,7 +1504,9 @@ void CPaAppUi::ProcessMessageL(TUid aUid, const TDesC8& aParams)
 // and read again when PsiAmp comes back
 void CPaAppUi::LetGo()
 	{
-	if (iAway || !iSkin)
+	// (0.17) Light and Dark have no pictures to let go, and the bar of
+	// the Series 5mx needs none of the classic skin's
+	if (iAway || !iSkin || Wide())
 		return;
 	CPaSkin* none = NULL;
 	TRAPD(err, none = CPaSkin::NewL());
@@ -1223,11 +1514,10 @@ void CPaAppUi::LetGo()
 		return;
 	delete iSkin;
 	iSkin = none;
-	iMain->MakeVisible(EFalse);
-	iListWin->MakeVisible(EFalse);
+	iAway = ETrue;
+	ApplyViews();
 	iMain->LetGo();
 	iListWin->LetGo();
-	iAway = ETrue;
 	User::Heap().Compress();                     // (given back to the system, not kept in the heap)
 	}
 
@@ -1251,8 +1541,7 @@ TBool CPaAppUi::TakeBackL()
 		return EFalse;
 		}
 	iAway = EFalse;
-	iMain->MakeVisible(ETrue);
-	iListWin->MakeVisible(iSet.iPlaylist != 0 && !iPinned);
+	ApplyViews();
 	return ETrue;
 	}
 
@@ -1264,9 +1553,11 @@ void CPaAppUi::StartTicks()
 	{
 	iTicker->Cancel();
 	CPaEngine::TState st = iEngine->State();
-	if ((iInFront || iPinned) && !iAway && st != CPaEngine::EStopped)
+	// (0.17) the bar needs no pictures; on the Series 5mx the display moves
+	// less often: 5 times a second, the bar 3 times
+	if ((iInFront || iPinned) && (!iAway || BarShown()) && st != CPaEngine::EStopped)
 		{
-		TInt us = st == CPaEngine::EPlaying ? 100000 : 500000;
+		TInt us = st != CPaEngine::EPlaying ? 500000 : BarShown() ? 330000 : iSmall ? 200000 : 100000;
 		iTicker->Start(us, us, TCallBack(Tick, this));
 		}
 	if (st == CPaEngine::EPlaying)
@@ -1320,9 +1611,19 @@ TInt CPaAppUi::Tick(TAny* aSelf)
 
 void CPaAppUi::DoTick()
 	{
+	if (BarShown())
+		{
+		iBar->Tick();
+		return;
+		}
+	if (Wide())
+		{
+		iWide->Tick();
+		return;
+		}
 	iMain->Compose(EFalse);
 	// (the list's running time, once a second, while playing)
-	if (iEngine->State() == CPaEngine::EPlaying && ++iTickCount % 10 == 0 && iSet.iPlaylist && !iPinned)
+	if (iEngine->State() == CPaEngine::EPlaying && ++iTickCount % (iSmall ? 5 : 10) == 0 && iSet.iPlaylist && !iPinned)
 		iListWin->Compose();
 	}
 
@@ -1395,7 +1696,7 @@ void CPaAppUi::HandleWsEventL(const TWsEvent& aEvent, CCoeControl* aDestination)
 					case 2: PrevL(); break;
 					case 3: NextL(ETrue); break;
 						}
-					if (i && !iInFront)
+					if (i && !iInFront && !BarShown())
 						{
 						// what happened, over the program in use
 						TBuf<140> m;
@@ -1423,7 +1724,8 @@ void CPaAppUi::FindSkinsL()
 	iSkins->Reset();
 	RFs& fs = iCoeEnv->FsSession();
 	static const TText* const KDirs[] = { _S("C:\\System\\Apps\\PsiAmp\\Skins\\"), _S("D:\\System\\Apps\\PsiAmp\\Skins\\"), _S("C:\\Skins\\"), _S("D:\\Skins\\") };
-	for (TInt d = 0; d < 4 && iSkins->Count() < KPaMaxSkins; d++)
+	TInt most = iSmall ? KPaMaxSkinsSmall : KPaMaxSkins;
+	for (TInt d = 0; d < 4 && iSkins->Count() < most; d++)
 		{
 		TPtrC dir(KDirs[d]);
 		TFileName spec(dir);
@@ -1431,7 +1733,7 @@ void CPaAppUi::FindSkinsL()
 		CDir* list = NULL;
 		if (fs.GetDir(spec, KEntryAttNormal, ESortByName, list) != KErrNone)
 			continue;
-		for (TInt i = 0; i < list->Count() && iSkins->Count() < KPaMaxSkins; i++)
+		for (TInt i = 0; i < list->Count() && iSkins->Count() < most; i++)
 			{
 			TFileName f(dir);
 			f.Append((*list)[i].iName);
@@ -1459,12 +1761,35 @@ CPaSkin* CPaAppUi::LoadCodaL()
 	}
 
 // a skin: "" Coda, KPaEpocSetting EPOC, else a .wsz; Coda's parts fill in
-// what it lacks. On failure the skin in use stays (Coda at start-up)
+// what it lacks. On failure the skin in use stays (Coda at start-up).
+// (0.17) On the Series 5mx "" and EPOC are Light and KPaDarkSetting Dark,
+// which have no pictures; KPaClassicSetting is Coda in the classic windows
 void CPaAppUi::SetSkinL(const TDesC& aWsz, TBool aRedraw)
 	{
+	if (iSmall && (aWsz.Length() == 0 || aWsz == KPaEpocSetting || aWsz == KPaDarkSetting))
+		{
+		CPaSkin* none = CPaSkin::NewL();
+		delete iSkin;
+		iSkin = none;
+		iSet.iSkin = aWsz;
+		iAway = EFalse;
+		if (iMain)
+			{
+			iMain->LetGo();
+			iListWin->LetGo();
+			}
+		if (aRedraw)
+			{
+			LayoutWindowsL();
+			SetSelected(iSel);
+			SaveSettings();
+			}
+		return;
+		}
 	CPaSkin* coda = LoadCodaL();
 	CPaSkin* chosen = coda;
-	if (aWsz.Length())
+	TBool classic = aWsz == KPaClassicSetting;
+	if (aWsz.Length() && !classic)
 		{
 		CleanupStack::PushL(coda);
 		CPaSkin* s = CPaSkin::NewL();
@@ -1502,11 +1827,18 @@ void CPaAppUi::SetSkinL(const TDesC& aWsz, TBool aRedraw)
 		}
 	delete iSkin;
 	iSkin = chosen;
-	iSet.iSkin = chosen == coda ? TPtrC() : PaLeft(aWsz, iSet.iSkin.MaxLength());
+	if (chosen == coda && !(classic && iSmall))
+		iSet.iSkin.Zero();
+	else
+		iSet.iSkin = PaLeft(aWsz, iSet.iSkin.MaxLength());
+	if (iSmall && iSet.iSkin.Length() == 0)
+		iSet.iSkin = KPaClassicSetting;          // (a .wsz not read at the start: the classic player)
 	if (aRedraw)
 		{
-		iMain->Compose(ETrue);
-		iListWin->Compose();
+		iAway = EFalse;
+		LayoutWindowsL();
+		Compose(ETrue);
+		SetSelected(iSel);
 		SaveSettings();
 		}
 	}
@@ -1518,8 +1850,18 @@ void CPaAppUi::DynInitMenuPaneL(TInt aMenuId, CEikMenuPane* aPane)
 	switch (aMenuId)
 		{
 	case R_PA_VIEW_MENU:
-		aPane->SetItemButtonState(EPaCmdPlaylist, iSet.iPlaylist ? EEikMenuItemSymbolOn : EEikMenuItemSymbolIndeterminate);
-		aPane->SetItemButtonState(EPaCmdDouble, iSet.iDouble ? EEikMenuItemSymbolOn : EEikMenuItemSymbolIndeterminate);
+		aPane->SetItemButtonState(EPaCmdPlaylist, iSet.iPlaylist || Wide() ? EEikMenuItemSymbolOn : EEikMenuItemSymbolIndeterminate);
+		// (0.17) Show as bar on the Series 5mx only; its own layout has the
+		// one size, and always the playlist
+		if (!iSmall)
+			aPane->DeleteMenuItem(EPaCmdBar);
+		if (Wide())
+			{
+			aPane->SetItemDimmed(EPaCmdPlaylist, ETrue);
+			aPane->DeleteMenuItem(EPaCmdDouble);
+			}
+		else
+			aPane->SetItemButtonState(EPaCmdDouble, iSet.iDouble ? EEikMenuItemSymbolOn : EEikMenuItemSymbolIndeterminate);
 		aPane->SetItemButtonState(EPaCmdVisualiser, iSet.iVisMode != 2 ? EEikMenuItemSymbolOn : EEikMenuItemSymbolIndeterminate);
 		aPane->SetItemButtonState(EPaCmdOnTop, iSet.iOnTop ? EEikMenuItemSymbolOn : EEikMenuItemSymbolIndeterminate);
 		break;
@@ -1536,7 +1878,24 @@ void CPaAppUi::DynInitMenuPaneL(TInt aMenuId, CEikMenuPane* aPane)
 		aPane->DeleteMenuItem(EPaCmdSkinOther);
 		TInt n = iSkins->Count();
 		aPane->ItemData(EPaCmdSkinStandard).iFlags = EEikMenuItemRadioStart;
-		aPane->ItemData(EPaCmdSkinEpoc).iFlags = n ? EEikMenuItemRadioMiddle : EEikMenuItemRadioEnd | EEikMenuItemSeparatorAfter;
+		if (iSmall)
+			{
+			// (0.17) Light, Dark and Classic in place of Coda and EPOC
+			aPane->DeleteMenuItem(EPaCmdSkinEpoc);
+			aPane->ItemData(EPaCmdSkinStandard).iText = _L("Light");
+			for (TInt s = 0; s < 2; s++)
+				{
+				CEikMenuPane::TItem::SData d;
+				d.iCommandId = s ? EPaCmdSkinClassic : EPaCmdSkinDark;
+				d.iCascadeId = 0;
+				d.iFlags = !s || n ? EEikMenuItemRadioMiddle : EEikMenuItemRadioEnd | EEikMenuItemSeparatorAfter;
+				d.iText = s ? _L("Classic") : _L("Dark");
+				d.iExtraText.Zero();
+				aPane->AddMenuItemL(d);
+				}
+			}
+		else
+			aPane->ItemData(EPaCmdSkinEpoc).iFlags = n ? EEikMenuItemRadioMiddle : EEikMenuItemRadioEnd | EEikMenuItemSeparatorAfter;
 		for (TInt i = 0; i < n; i++)
 			{
 			CEikMenuPane::TItem::SData d;
@@ -1549,7 +1908,13 @@ void CPaAppUi::DynInitMenuPaneL(TInt aMenuId, CEikMenuPane* aPane)
 			aPane->AddMenuItemL(d);
 			}
 		aPane->AddMenuItemL(other);
-		TInt on = iSet.iSkin == KPaEpocSetting ? EPaCmdSkinEpoc : EPaCmdSkinStandard;
+		TInt on = EPaCmdSkinStandard;
+		if (iSmall && iSet.iSkin == KPaDarkSetting)
+			on = EPaCmdSkinDark;
+		else if (iSmall && iSet.iSkin == KPaClassicSetting)
+			on = EPaCmdSkinClassic;
+		else if (!iSmall && iSet.iSkin == KPaEpocSetting)
+			on = EPaCmdSkinEpoc;
 		for (TInt k = 0; k < n; k++)
 			if (!(*iSkins)[k].CompareF(iSet.iSkin))
 				on = EPaCmdSkin0 + k;
@@ -1610,7 +1975,7 @@ void CPaAppUi::DoCommandL(TInt aCommand)
 				LoadListL(name, ETrue);
 			else
 				AddFileL(name);
-			iListWin->SetSelected(iList->Count() - 1);
+			SetSelected(iList->Count() - 1);
 			// (0.09) counted, as Add folder says it
 			TInt added = iList->Count() - before;
 			TBuf<32> m;
@@ -1647,12 +2012,12 @@ void CPaAppUi::DoCommandL(TInt aCommand)
 			for (TInt i = 0; i < iList->Count(); i++)
 				if (!(*iList)[i].CompareF(name))
 					start = i;
-			iListWin->SetSelected(start);
+			SetSelected(start);
 			PlayIndexL(start);
 			}
 		else
-			iListWin->SetSelected(was);
-		iListWin->Compose();
+			SetSelected(was);
+		ComposeList();
 		break;
 		}
 	case EPaCmdSavePlaylist:
@@ -1684,7 +2049,7 @@ void CPaAppUi::DoCommandL(TInt aCommand)
 		}
 	case EPaCmdRemove:
 		{
-		TInt i = iListWin->Selected();
+		TInt i = Selected();
 		if (iList->Count() == 0)
 			{
 			iEikonEnv->InfoMsg(_L("Nothing to remove"));
@@ -1701,8 +2066,8 @@ void CPaAppUi::DoCommandL(TInt aCommand)
 			iCurrent--;
 		if (iCurrent >= iList->Count())
 			iCurrent = iList->Count() ? iList->Count() - 1 : 0;
-		iListWin->SetSelected(i);
-		iMain->Compose(ETrue);
+		SetSelected(i);
+		Compose(ETrue);
 		break;
 		}
 	case EPaCmdClear:
@@ -1718,8 +2083,8 @@ void CPaAppUi::DoCommandL(TInt aCommand)
 		iTitles->Reset();
 		iCurrent = 0;
 		iListOk = ETrue;
-		iListWin->SetSelected(0);
-		iMain->Compose(ETrue);
+		SetSelected(0);
+		Compose(ETrue);
 		break;
 	case EPaCmdSort:
 		{
@@ -1757,20 +2122,33 @@ void CPaAppUi::DoCommandL(TInt aCommand)
 			if (!(*iList)[k].CompareF(playing))
 				iCurrent = k;
 		ForgetPlayed();                      // (the files have moved)
-		iListWin->SetSelected(iCurrent);
-		iMain->Compose(ETrue);
+		SetSelected(iCurrent);
+		Compose(ETrue);
 		break;
 		}
 	case EPaCmdPlaylist:
+		if (Wide())
+			{
+			iEikonEnv->InfoMsg(_L("The playlist is always shown"));
+			break;
+			}
 		iSet.iPlaylist = !iSet.iPlaylist;
-		iListWin->MakeVisible(iSet.iPlaylist && !iPinned);
-		iMain->Compose(ETrue);
+		ApplyViews();
+		Compose(ETrue);
 		if (iSet.iPlaylist)
-			iListWin->Compose();
+			ComposeList();
+		break;
+	case EPaCmdBar:
+		ShowBarL();
 		break;
 	case EEikCmdZoomIn:                          // the Zoom icons beside the screen:
 	case EEikCmdZoomOut:                         // the two sizes, round
 	case EPaCmdDouble:
+		if (Wide())
+			{
+			ShowBarL();                          // (0.17) the Series 5mx's two sizes
+			break;
+			}
 		iSet.iDouble = !iSet.iDouble;
 		iSet.iMainX = iSet.iMainY = iSet.iListX = iSet.iListY = -1;     // (the standard places again)
 		LayoutWindowsL();
@@ -1784,7 +2162,7 @@ void CPaAppUi::DoCommandL(TInt aCommand)
 			iSet.iSpare[KPaSpareVisKind] = iSet.iVisMode;
 			iSet.iVisMode = 2;
 			}
-		iMain->Compose(EFalse);
+		Compose(EFalse);
 		break;
 	case EPaCmdOnTop:
 		iSet.iOnTop = !iSet.iOnTop;
@@ -1796,11 +2174,17 @@ void CPaAppUi::DoCommandL(TInt aCommand)
 	case EPaCmdSkinEpoc:
 		SetSkinL(KPaEpocSetting, ETrue);
 		break;
+	case EPaCmdSkinDark:
+		SetSkinL(KPaDarkSetting, ETrue);
+		break;
+	case EPaCmdSkinClassic:
+		SetSkinL(KPaClassicSetting, ETrue);
+		break;
 	case EPaCmdSkinOther:
 		{
 		// (0.07) from the skin in use when it is a file, else D:\ (the EPOC
 		// skin's setting is "*EPOC", not a file's name)
-		TFileName name(iSet.iSkin.Length() && iSet.iSkin != KPaEpocSetting ? TPtrC(iSet.iSkin) : TPtrC(_L("D:\\")));
+		TFileName name(iSet.iSkin.Length() && iSet.iSkin.Left(1) != _L("*") ? TPtrC(iSet.iSkin) : TPtrC(_L("D:\\")));
 		if (!AskFileL(name, R_PA_SKIN_TITLE))
 			break;
 		SetSkinL(name, ETrue);
@@ -1813,7 +2197,7 @@ void CPaAppUi::DoCommandL(TInt aCommand)
 			StartTicks();
 			}
 		else
-			PlayIndexL(iListWin->Selected());
+			PlayIndexL(Selected());
 		break;
 	case EPaCmdPause:
 		if (TooSoon())
@@ -1836,7 +2220,7 @@ void CPaAppUi::DoCommandL(TInt aCommand)
 		NextL(ETrue);
 		break;
 	case EPaCmdPlaySelected:
-		PlayIndexL(iListWin->Selected());
+		PlayIndexL(Selected());
 		break;
 	case EPaCmdGoTo:
 		GoToL();
@@ -1845,12 +2229,12 @@ void CPaAppUi::DoCommandL(TInt aCommand)
 		iSet.iShuffle = !iSet.iShuffle;
 		ForgetPlayed();                          // (a new round, from the file playing)
 		MarkPlayed(iCurrent);
-		iMain->Compose(ETrue);
+		Compose(ETrue);
 		iEikonEnv->InfoMsg(iSet.iShuffle ? _L("Shuffle on") : _L("Shuffle off"));
 		break;
 	case EPaCmdRepeat:
 		iSet.iRepeat = !iSet.iRepeat;
-		iMain->Compose(ETrue);
+		Compose(ETrue);
 		iEikonEnv->InfoMsg(iSet.iRepeat ? _L("Repeat on") : _L("Repeat off"));
 		break;
 	case EPaCmdPrefs:
@@ -1860,7 +2244,10 @@ void CPaAppUi::DoCommandL(TInt aCommand)
 		SpeedTestL();
 		break;
 	case EPaCmdHelp:
-		PsiHelpL(KPaHelp, sizeof(KPaHelp) / sizeof(KPaHelp[0]), _L("Help on PsiAmp"), R_PSI_HELP_DIALOG);
+		if (iSmall)
+			PsiHelpL(KPaHelpSmall, sizeof(KPaHelpSmall) / sizeof(KPaHelpSmall[0]), _L("Help on PsiAmp"), R_PSI_HELP_DIALOG);
+		else
+			PsiHelpL(KPaHelp, sizeof(KPaHelp) / sizeof(KPaHelp[0]), _L("Help on PsiAmp"), R_PSI_HELP_DIALOG);
 		break;
 	case EPaCmdAbout:
 		AboutL();
@@ -1906,7 +2293,7 @@ void CPaAppUi::PrefsL()
 	iSet = s;
 	if (keys)
 		CaptureKeys();
-	iMain->Compose(ETrue);
+	Compose(ETrue);
 	}
 
 // decodes the file in use (a minute of it at most) as fast as it can, and

@@ -1,4 +1,5 @@
-/* Changed for PsiAmp, 16 November 2026 (RPSL 2.1(c)): bandLimitHz added to MP3DecInfo.
+/* Changed for PsiAmp, 29 November 2026 (RPSL 2.1(c)): the 11-bit sync word.
+ * Changed for PsiAmp, 16 November 2026 (RPSL 2.1(c)): bandLimitHz added to MP3DecInfo.
  * See PSIAMP-CHANGES.txt. */
 /* ***** BEGIN LICENSE BLOCK ***** 
  * Version: RCSL 1.0/RPSL 1.0 
@@ -54,14 +55,16 @@
 #define NGRANS_MPEG2	1
 
 /* 11-bit syncword if MPEG 2.5 extensions are enabled */
-/*
+/* PsiAmp: enabled (8000, 11025 and 12000 Hz files; without it their frames
+ * were missed and false ones decoded) */
 #define	SYNCWORDH		0xff
 #define	SYNCWORDL		0xe0
-*/
 
 /* 12-bit syncword if MPEG 1,2 only are supported */
+/*
 #define	SYNCWORDH		0xff
 #define	SYNCWORDL		0xf0
+*/
 
 typedef struct _MP3DecInfo {
 	/* pointers to platform-specific data structures */

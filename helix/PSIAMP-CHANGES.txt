@@ -6,6 +6,12 @@ licensed under the RealNetworks Public Source License 1.0 (RPSL.txt) or the
 RealNetworks Community Source License (RCSL.txt). The project files
 (real/projects, pub/mpadecobjfixpt.h) are left out.
 
+Changes (29 November 2026, PsiAmp 0.18), each file marked at its top:
+- pub/mp3common.h: the 11-bit sync word, so that MPEG 2.5 files (8000,
+  11025 and 12000 Hz) are found.
+- real/bitstream.c: a header that is not layer III, or has the reserved
+  version, is refused.
+
 Changes (16 November 2026), each file marked at its top:
 - real/assembly.h: two platform blocks added: PSIAMP_ARM (the StrongARM
   SA-1100: MULSHIFT32 by smull, MADD64 by smlal, SAR64 and CLZ in C, so no

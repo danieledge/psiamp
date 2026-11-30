@@ -1,3 +1,6 @@
+/* Changed for PsiAmp, 29 November 2026 (RPSL 2.1(c)): UnpackFrameHeader
+ * accepts layer III only and refuses the reserved version. See
+ * PSIAMP-CHANGES.txt. */
 /* ***** BEGIN LICENSE BLOCK ***** 
  * Version: RCSL 1.0/RPSL 1.0 
  *  
@@ -243,7 +246,10 @@ int UnpackFrameHeader(MP3DecInfo *mp3DecInfo, unsigned char *buf)
 	fh->emphasis =   (buf[3] >> 0) & 0x03;
 
 	/* check parameters to avoid indexing tables with bad values */
-	if (fh->srIdx == 3 || fh->layer == 4 || fh->brIdx == 15)
+	/* PsiAmp: the reserved version too, and layers 1 and 2, which this
+	 * decoder cannot decode (a false sync "decoded" as one left no frame
+	 * details, and PsiAmp divided by its channels) */
+	if (verIdx == 1 || fh->layer != 3 || fh->srIdx == 3 || fh->brIdx == 15)
 		return -1;
 
 	fh->sfBand = &sfBandTable[fh->ver][fh->srIdx];	/* for readability (we reference sfBandTable many times in decoder) */

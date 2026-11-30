@@ -405,7 +405,9 @@ TInt CPaDecoder::DecodeMp3Frame()
 			continue;
 			}
 		MP3GetLastFrameInfo(iMp3, &fi);
-		if (fi.samprate != iRate && fi.samprate > 0)
+		if (fi.nChans < 1 || fi.samprate <= 0)
+			continue;                            // (0.18) no frame's details: the next
+		if (fi.samprate != iRate)
 			{
 			// a new rate in mid-stream (rare): the resampler made again
 			pa_rs_close(&iRs);

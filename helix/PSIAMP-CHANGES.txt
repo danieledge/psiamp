@@ -6,7 +6,7 @@ licensed under the RealNetworks Public Source License 1.0 (RPSL.txt) or the
 RealNetworks Community Source License (RCSL.txt). The project files
 (real/projects, pub/mpadecobjfixpt.h) are left out.
 
-Changes (29 November 2026, PsiAmp 0.19), each file marked at its top:
+Changes (29 November 2026, PsiAmp 0.20), each file marked at its top:
 - mp3dec.c, pub/mp3dec.h, pub/mp3common.h: MP3SetEconomy(decoder, on) and
   MP3EconomyDivisor(rate), for the Series 5mx's 36 MHz ARM710T: the output
   is mono at the file's rate divided by 4 (44.1 and 48 kHz) or 2 (16 to
@@ -15,6 +15,15 @@ Changes (29 November 2026, PsiAmp 0.19), each file marked at its top:
   after the IMDCT, and the synthesis filter bank runs once.
 - real/polyphase.c, real/coder.h: PolyphaseDecim, which computes only the
   output samples kept.
+
+Changes (30 November 2026, PsiAmp 0.19), each file marked at its top. Damaged
+files could take the decoder outside its buffers:
+- mp3dec.c: a frame cut off in its header or side information is refused
+  before anything is taken; a free-format search that fails is forgotten,
+  and looks no further than the data; a frame's data must fit the main data
+  buffer.
+- real/stproc.c: an intensity stereo scale factor out of range cannot read
+  past its table.
 
 Changes (29 November 2026, PsiAmp 0.18), each file marked at its top:
 - pub/mp3common.h: the 11-bit sync word, so that MPEG 2.5 files (8000,

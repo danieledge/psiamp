@@ -33,7 +33,7 @@
 #include "pacore.h"
 
 const TUid KUidPsiAmp = { 0x01000AFA };
-_LIT(KPaVersion, "0.19");
+_LIT(KPaVersion, "0.20");
 _LIT(KPaDir, "C:\\System\\Apps\\PsiAmp\\");
 _LIT(KPaIni, "C:\\System\\Apps\\PsiAmp\\PsiAmp.ini");
 _LIT(KPaListFile, "C:\\System\\Apps\\PsiAmp\\PsiAmp.m3u");
@@ -128,10 +128,12 @@ private:
 	TInt iWritten;                               // samples decoded (from the track's start)
 	TInt iSubmitted;                             // given to the device
 	TBool iEnded;                                // the file is decoded to its end
-	// what is heard: iClockSample at iClockTick, on at 8000 a second while playing
-	TInt iClockSample;
-	TUint iClockTick;
-	TInt iPerTick;                               // (0.17) samples in a tick of the machine's
+	// what is heard: iClockSample at the tick iClockTick, on at 8000 a second
+	// while playing; both moved on by Played (0.19)
+	mutable TInt iClockSample;
+	mutable TUint iClockTick;
+	TInt iPerTick;                               // samples in a tick of the machine's
+	TInt iMaxStep, iOwnStep;                     // ticks: 2 s, 0.1 s
 	TBool iClockRunning;
 	TInt iBusyFrom;                              // iSubmitted when the request went out
 	// the device

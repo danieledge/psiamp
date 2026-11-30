@@ -8,13 +8,14 @@
 // out at a time, 2000 bytes (0.25 s) each, into an 8000-byte buffer.
 //
 // What is heard is timed by a clock (8000 samples a second from the first
-// chunk): it drives the time, the position bar and the visualiser. (0.17: the
-// machine's tick count, not the time of day, which an Internet time setting
-// moves, and which stands still in the Series 5mx emulator: the time stayed
-// 00:00 there.) (The
-// driver's BytesPlayed is only logged, after the first requests: in the
-// emulator it says 0.) The decoder runs in an idle object above the
-// display's tick, a frame at a time, up to 2 s ahead of the device.
+// chunk): it drives the time, the position bar and the visualiser. (0.19: the
+// clock is the machine's tick count, used only as a stopwatch from one look
+// to the next. The netBook's tick count follows the time of day, so setting
+// the clock moves it; so does a switch off. A step that is backwards or
+// longer than 2 s counts as 0.1 s: see Played.) (The driver's BytesPlayed is
+// only logged, after the first requests: in the emulator it says 0.) The
+// decoder runs in an idle object above the display's tick, a frame at a time,
+// up to 2 s ahead of the device.
 //
 // The device is held only while playing (pause and stop let it go), so that
 // alarms still sound. If it does not take a chunk within 3 s of the engine's
@@ -265,6 +266,8 @@ TInt CPaDecoder::FirstFrame()
 		if (off < 0)
 			return KErrCorrupt;
 		iInPos += off;
+		if (iInLen - iInPos < 6)
+			return KErrCorrupt;                  // (0.19) no whole header left to read
 		if (MP3GetNextFrameInfo(iMp3, &fi, iIn + iInPos) == ERR_MP3_NONE && fi.layer == 3 && fi.bitrate > 0)
 			break;
 		iInPos++;
@@ -527,10 +530,14 @@ CPaEngine* CPaEngine::NewL(RFs& aFs, MPaEngineObserver& aObserver)
 void CPaEngine::ConstructL()
 	{
 	CActiveScheduler::Add(this);
-	// (0.17) the tick's length (1/64 s on both machines) in samples
+	// (0.19) the tick's length (1/64 s): samples in one, and ticks in the
+	// longest step the clock is believed for (2 s) and in the engine's own
+	// (0.1 s)
 	TTimeIntervalMicroSeconds32 tick(15625);
 	UserHal::TickPeriod(tick);
 	iPerTick = tick.Int() / 125;
+	iMaxStep = 2000000 / tick.Int();
+	iOwnStep = 100000 / tick.Int();
 	iDec = CPaDecoder::NewL(iFs);
 	// (0.10) the ring is taken at Play and given back at Stop (Ring, Stop);
 	// the visualiser reads it too, so the second, 16-bit ring of 64 KB it
@@ -823,12 +830,21 @@ void CPaEngine::SeekMs(TInt aMs)
 	iObserver.EngineChanged();
 	}
 
+// (0.19) the samples heard. While playing, the clock is moved on by the ticks
+// since the last look (the timer looks every 0.1 s). Ticks that go backwards
+// or jump by more than 2 s are the time of day being set, or the machine
+// having been off: neither is sound heard
 TInt CPaEngine::Played() const
 	{
 	if (!iClockRunning)
 		return iClockSample;
-	TInt p = iClockSample + (TInt)(User::TickCount() - iClockTick) * iPerTick;
-	return p < iSubmitted ? p : iSubmitted;
+	TUint now = User::TickCount();
+	TUint step = now - iClockTick;
+	if (step > TUint(iMaxStep))                  // (backwards too: unsigned)
+		step = iOwnStep;
+	iClockTick = now;
+	iClockSample += TInt(step) * iPerTick;
+	return iClockSample < iSubmitted ? iClockSample : iSubmitted;
 	}
 
 TInt CPaEngine::PositionMs() const

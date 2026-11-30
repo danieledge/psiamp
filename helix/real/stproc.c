@@ -1,3 +1,5 @@
+/* Changed for PsiAmp, 30 November 2026 (RPSL 2.1(c)): intensity stereo
+ * scale factors kept inside their tables. See PSIAMP-CHANGES.txt. */
 /* ***** BEGIN LICENSE BLOCK ***** 
  * Version: RCSL 1.0/RPSL 1.0 
  *  
@@ -139,7 +141,8 @@ void IntensityProcMPEG1(int x[MAX_NCHAN][MAX_NSAMP], int nSamps, FrameHeader *fh
 	/* long blocks */
 	for (cb = cbStartL; cb < cbEndL && sampsLeft > 0; cb++) {
 		isf = sfis->l[cb];
-		if (isf == 7) {
+		/* PsiAmp: 7 and above (a damaged file's) are the illegal position */
+		if (isf >= 7 || isf < 0) {
 			fl = ISFIIP[midSideFlag][0];
 			fr = ISFIIP[midSideFlag][1];
 		} else {
@@ -159,7 +162,7 @@ void IntensityProcMPEG1(int x[MAX_NCHAN][MAX_NSAMP], int nSamps, FrameHeader *fh
 	for (cb = cbStartS; cb < cbEndS && sampsLeft >= 3; cb++) {
 		for (w = 0; w < 3; w++) {
 			isf = sfis->s[cb][w];
-			if (isf == 7) {
+			if (isf >= 7 || isf < 0) {
 				fls[w] = ISFIIP[midSideFlag][0];
 				frs[w] = ISFIIP[midSideFlag][1];
 			} else {
@@ -244,6 +247,7 @@ void IntensityProcMPEG2(int x[MAX_NCHAN][MAX_NSAMP], int nSamps, FrameHeader *fh
 				fr = ISFIIP[midSideFlag][1];
 			} else {
 				isf = (sfis->l[cb] + 1) >> 1;
+				isf &= 15;			/* PsiAmp: inside the table of 16 */
 				fl = isfTab[(sfIdx & 0x01 ? isf : 0)];
 				fr = isfTab[(sfIdx & 0x01 ? 0 : isf)];
 			}
@@ -276,6 +280,7 @@ void IntensityProcMPEG2(int x[MAX_NCHAN][MAX_NSAMP], int nSamps, FrameHeader *fh
 					fr = ISFIIP[midSideFlag][1];
 				} else {
 					isf = (sfis->s[cb][w] + 1) >> 1;
+					isf &= 15;
 					fl = isfTab[(sfIdx & 0x01 ? isf : 0)];
 					fr = isfTab[(sfIdx & 0x01 ? 0 : isf)];
 				}

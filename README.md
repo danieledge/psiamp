@@ -2,7 +2,7 @@
 
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-support-FFDD00?logo=buymeacoffee&logoColor=000)](https://buymeacoffee.com/danedge)
 
-An MP3 and WAV player for the **Psion netBook** (EPOC R5, 640x480, 256 colours), in the look of the classic skinned players of 1999: a small dark player with green LED digits, a scrolling title, a spectrum visualiser, bitrate and rate readouts, bevelled transport buttons, a position bar and a volume slider, and a playlist under it. It floats over the program in use and plays on when it is put away.
+An MP3 and WAV player for the **Psion netBook** (EPOC R5, 640x480, 256 colours) and the **Series 5mx** (640x240, 16 greys; see *On the Series 5mx*), in the look of the classic skinned players of 1999: a small dark player with green LED digits, a scrolling title, a spectrum visualiser, bitrate and rate readouts, bevelled transport buttons, a position bar and a volume slider, and a playlist under it. It floats over the program in use and plays on when it is put away.
 
 PsiAmp is part of [Coda](https://github.com/danieledge/PsiCoda), a new ROM for the netBook, where it is built in; `dist/PsiAmp.sis` installs it on a netBook with the stock ROM too.
 
@@ -10,9 +10,17 @@ PsiAmp is part of [Coda](https://github.com/danieledge/PsiCoda), a new ROM for t
 - Draws **classic Winamp 2 skins** (`.wsz`), its own two (Coda and EPOC) built in.
 - Telephone-quality sound: that is all the netBook's sound driver offers (see *What you hear*).
 
-UID 0x01000AFA (the recogniser PsiAmp.mdl: 0x01000AFB). Version 0.11 (not released yet; the download is 0.04).
+UID 0x01000AFA (the recogniser PsiAmp.mdl: 0x01000AFB). Version 0.17 (not released yet; the download is 0.04).
 
 [![Download PsiAmp.sis](https://img.shields.io/badge/Download-PsiAmp.sis-2ea44f?logo=github)](dist/PsiAmp.sis)
+
+## What's new in 0.17
+
+- The Series 5mx has its own layout: the player on the left, the playlist beside it, a light grey skin as standard and a dark one.
+- The Series 5mx has a slim bar over other programs.
+- The Series 5mx decodes in an economy mode. It takes less than half the processor time of the full decoder.
+- MP3 files at 8, 11.025 and 12 kHz play. They closed PsiAmp.
+- The time no longer depends on the machine's clock. Setting the clock while a track played moved the time and the position bar.
 
 ## What's new in 0.16
 
@@ -95,9 +103,71 @@ Taken in the netBook emulator at 2x. Only PsiAmp's own skins are shown.
 </tr>
 </table>
 
+## On the Series 5mx
+
+<table>
+<tr><td><b>Light, the standard skin</b></td><td><b>Dark</b></td></tr>
+<tr>
+<td><a href="docs/img/2026-11-30-5mx/psiamp-5mx-light.png"><img src="docs/img/2026-11-30-5mx/psiamp-5mx-light.png" alt="PsiAmp filling the Series 5mx screen: the player on the left, the playlist on the right" width="400"></a></td>
+<td><a href="docs/img/2026-11-30-5mx/psiamp-5mx-dark.png"><img src="docs/img/2026-11-30-5mx/psiamp-5mx-dark.png" alt="The same in the dark skin" width="400"></a></td>
+</tr>
+<tr><td><b>The bar over Word</b></td><td></td></tr>
+<tr>
+<td><a href="docs/img/2026-11-30-5mx/psiamp-5mx-bar-word.png"><img src="docs/img/2026-11-30-5mx/psiamp-5mx-bar-word.png" alt="The slim bar along the bottom of Word" width="400"></a></td>
+<td></td>
+</tr>
+</table>
+
+Screens from the 5mx emulator, with its greys stretched to black and white.
+
+On a screen of 640 x 240 PsiAmp uses its own layout (`app/pawide.cpp`). It draws straight onto the screen in 16 greys, only what has changed, five times a second.
+
+| | |
+|---|---|
+| Skins | Light (standard), Dark, Classic (the netBook's player), any `.wsz` in the classic player; K goes round them |
+| The bar | View > Show as bar, Ctrl+M, Shift+Ctrl+W, W, the title bar's middle button, or the Zoom icons in Light and Dark |
+| On the bar | previous, play, pause, stop, next, the time (tap for time remaining), the title (drag it to the top or bottom), volume, open the player, put away |
+| Keys under the bar | the program in use keeps them; Ctrl+Fn+A opens the player, Ctrl+Fn+X, Z and B work as everywhere |
+| Keep on top | the bar shows whenever another program is in front |
+| Classic skins | Ctrl+M still changes the size; the shade button makes the bar |
+
+The bar sits over programs but under the Extras bar. It leaves the right-hand toolbar and the System screen's disk button clear. Tapping PsiAmp on the Extras bar while the bar shows does not open the player: use the bar's arrow or Ctrl+Fn+A.
+
+A skin setting from an earlier version carries over: Coda and EPOC colours become Light, a `.wsz` stays.
+
+### Which files play on a 5mx
+
+The 5mx has a 36 MHz ARM710T. In its economy mode PsiAmp decodes MP3 as mono at a half or a quarter of the file's rate (`helix/PSIAMP-CHANGES.txt`) and resamples with a shorter filter. On the PC, against ffmpeg, this measures the same as the full decoder (26 to 32 dB after A-law).
+
+Speed test figures from the 5mx emulator, which charges the processor's instruction times but no memory waits or cache misses. A real 5mx will take more: allow 1.3 to 2 times these figures. **Not yet tried on a real 5mx.**
+
+| File | Full decoder (0.16) | Economy | Likely on a real 5mx |
+|---|---|---|---|
+| MP3 48 kHz stereo 128k | | 79% | no, or breaks up |
+| MP3 44.1 kHz stereo 192k | | 80% | no, or breaks up |
+| MP3 44.1 kHz stereo 128k | 270% | 77% | doubtful |
+| MP3 44.1 kHz mono 64k | 186% | 57% | marginal |
+| MP3 22.05 kHz stereo 64k | | 58% | marginal |
+| MP3 22.05 kHz mono 64k | 103% | 47% | likely |
+| MP3 22.05 kHz mono 32k | 102% | 46% | likely |
+| MP3 16 kHz mono 24k | 73% | 30% | yes |
+| MP3 11.025 kHz mono 24k | closed PsiAmp | 40% | yes |
+| MP3 8 kHz mono 16k | closed PsiAmp | 26% | yes |
+| WAV 22.05 kHz mono 16-bit | | 29% | yes |
+| WAV 8 kHz mono A-law | | 10% | yes |
+
+For the least work, convert music to what the machine plays:
+
+```sh
+ffmpeg -i in.mp3 -ac 1 -ar 8000 -c:a pcm_alaw out.wav                 # 8 KB a second, about 10%
+ffmpeg -i in.mp3 -ac 1 -ar 16000 -c:a libmp3lame -b:a 32k out.mp3     # 4 KB a second, about 30%
+```
+
+The machine plays nothing above 4 kHz, so little is lost against a 44 kHz file.
+
 ## What you hear
 
-EPOC R5 on the netBook plays sound one way only: A-law, 8,000 samples a second, mono, through the sound driver (ESound.ldd, `RDevSound`), which is what Record uses. The driver's own capabilities say so (`TSoundCaps`: maximum frequency 4000, volume 0 to 7 by value). So PsiAmp decodes the MP3 (Helix's fixed-point decoder), mixes it to mono, resamples it to 8,000 a second with a windowed-sinc filter (flat to 3.4 kHz, at least 60 dB down from 4.3 kHz, so no aliasing), and turns it into A-law. That is telephone quality: nothing above about 3.7 kHz, and A-law's 8-bit steps (about 38 dB signal to noise). Speech and simple music come through clearly; cymbals, sibilance and air are gone. Better would need a kernel driver that runs the UCB1200 codec at a higher rate, which the netBook's kernel does not offer.
+EPOC R5 on the netBook (and the 5mx, through the same `RDevSound`) plays sound one way only: A-law, 8,000 samples a second, mono, through the sound driver (ESound.ldd, `RDevSound`), which is what Record uses. The driver's own capabilities say so (`TSoundCaps`: maximum frequency 4000, volume 0 to 7 by value). So PsiAmp decodes the MP3 (Helix's fixed-point decoder), mixes it to mono, resamples it to 8,000 a second with a windowed-sinc filter (flat to 3.4 kHz, at least 60 dB down from 4.3 kHz, so no aliasing), and turns it into A-law. That is telephone quality: nothing above about 3.7 kHz, and A-law's 8-bit steps (about 38 dB signal to noise). Speech and simple music come through clearly; cymbals, sibilance and air are gone. Better would need a kernel driver that runs the UCB1200 codec at a higher rate, which the netBook's kernel does not offer.
 
 ## Using it
 
@@ -115,7 +185,7 @@ Install `dist/PsiAmp.sis` (to D: if you have a CF card). PsiAmp is on the Extras
 | Shuffle, repeat | the buttons; Shift+Ctrl+X, Shift+Ctrl+R; S, R |
 | Put away | Esc, or the title bar's minimise button (it plays on); its close button ends PsiAmp |
 | From any program | Ctrl+Fn+A shows or puts it away; Ctrl+Fn+X play/pause, Ctrl+Fn+Z previous, Ctrl+Fn+B next (Tools > Preferences turns them off) |
-| Double size | View > Double size (Ctrl+M), or the title bar's shade button; standard on the netBook |
+| Double size | View > Double size (Ctrl+M), or the title bar's shade button; standard on the netBook (on the 5mx see below) |
 | Keep on top | View > Keep on top: the player stays over other programs without taking their keys; a tap brings it forward |
 | Skins | K cycles them; View > Skin: Coda (standard), EPOC colours (the theme's), any `.wsz` in `\System\Apps\PsiAmp\Skins\` or `\Skins\` on C: or D:, or Other skin |
 | Speed test | Tools > Speed test: decodes a minute of the file in use as fast as it can and says how much of the processor playing it takes (also in the log) |
@@ -136,7 +206,7 @@ Coda, the standard skin, is our own drawing (`pkg/mkskin.py`): the case, the LED
 
 | | |
 |---|---|
-| `app/` | the program: `psiamp.cpp` (commands, playlist, keys, settings), `paengine.cpp` (decoder and sound device), `paview.cpp` (the two windows), `paskin.cpp` (skins in 256 colours), `pashim.cpp` (the C library the C code uses, over EUSER) |
+| `app/` | the program: `psiamp.cpp` (commands, playlist, keys, settings), `paengine.cpp` (decoder and sound device), `paview.cpp` (the two windows), `pawide.cpp` (the Series 5mx's layout and bar), `paskin.cpp` (skins in 256 colours), `pashim.cpp` (the C library the C code uses, over EUSER) |
 | `engine/` | portable C, the same on the netBook and the PC: `pacore.c` (mono, resampling, A-law, the visualiser, WAV and ID3), `paskinc.c` (zip, BMP, the skin's text files), `pakernel.h` (the resampler's filter, from `mkkernel.py`) |
 | `helix/` | RealNetworks' Helix fixed-point MP3 decoder (RPSL; see *Credits & licences*), with our changes marked |
 | `rec/` | PsiAmp.mdl, the recogniser |
@@ -161,7 +231,7 @@ The C (Helix, `engine/`, zlib's inflate) is built with its own flags (`-march=ar
 
 ## Testing
 
-- **On the PC** (`test/host`): `make`, then `padec IN NATIVE.wav NETBOOK.wav [LINEAR8K.wav]` runs the decoder and the whole sound path. It matches ffmpeg's decoder to within 2 LSB at 44.1 kHz stereo 128k, 22.05 kHz mono and 48 kHz 192k. `make rstest && ./rstest` checks the resampler at the rates a WAV may have (pitch, level, cleanness and table size); `make settest && ./settest` the check of a damaged PsiAmp.ini. `python3 test/mkaudio.py OUT` makes the test sounds.
+- **On the PC** (`test/host`): `make`, then `padec IN NATIVE.wav NETBOOK.wav [LINEAR8K.wav]` runs the decoder and the whole sound path (`PA_ECONOMY=1`: as the 5mx does). It matches ffmpeg's decoder to within 2 LSB at 44.1 kHz stereo 128k, 22.05 kHz mono and 48 kHz 192k. `make rstest && ./rstest` checks the resampler at the rates a WAV may have (pitch, level, cleanness and table size); `make settest && ./settest` the check of a damaged PsiAmp.ini. `python3 test/mkaudio.py OUT` makes the test sounds.
 - **In the netBook emulator** ([psionEmulators](https://github.com/joehaines/psionEmulators), beside this checkout or at `$PSION_EMU`): `test/emu/mkimg.sh OUT` builds PsiAmp and a test image with the test sounds (it uses Coda's image builder, a psion-netbook checkout beside this one, or `$CODA`); `python3 test/emu/emu.py OUT/card.img SHOTS SCRIPT` runs a script of taps and keys and saves screenshots. The emulator's sound driver never completes a request after the first four, so PsiAmp plays on there timed by its own clock, silently.
 
 ## Credits & licences

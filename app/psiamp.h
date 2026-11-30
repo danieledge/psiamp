@@ -119,9 +119,12 @@ private:
 	TInt iWritten;                               // samples decoded (from the track's start)
 	TInt iSubmitted;                             // given to the device
 	TBool iEnded;                                // the file is decoded to its end
-	// what is heard: iClockSample at iClockTime, on at 8000 a second while playing
-	TInt iClockSample;
-	TTime iClockTime;
+	// what is heard: iClockSample at the tick iClockTick, on at 8000 a second
+	// while playing; both moved on by Played (0.19)
+	mutable TInt iClockSample;
+	mutable TUint iClockTick;
+	TInt iPerTick;                               // samples in a tick of the machine's
+	TInt iMaxStep, iOwnStep;                     // ticks: 2 s, 0.1 s
 	TBool iClockRunning;
 	TInt iBusyFrom;                              // iSubmitted when the request went out
 	// the device
@@ -466,7 +469,7 @@ private:
 	TInt iAlarmPaused;                           // the alarm last paused for
 	TTime iAlarmPausedAt;
 	TInt iTickCount;
-	TTime iLastToggle;
+	TUint iLastToggle;
 	HBufC8* iPlayed;                             // (0.07) shuffle: the files played in this round
 	TInt iSaveErr;                               // the last settings save's result (logged once)
 	};

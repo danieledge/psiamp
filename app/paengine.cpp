@@ -8,10 +8,14 @@
 // out at a time, 2000 bytes (0.25 s) each, into an 8000-byte buffer.
 //
 // What is heard is timed by a clock (8000 samples a second from the first
-// chunk): it drives the time, the position bar and the visualiser. (The
-// driver's BytesPlayed is only logged, after the first requests: in the
-// emulator it says 0.) The decoder runs in an idle object above the
-// display's tick, a frame at a time, up to 2 s ahead of the device.
+// chunk): it drives the time, the position bar and the visualiser. (0.19: the
+// clock is the machine's tick count, used only as a stopwatch from one look
+// to the next. The netBook's tick count follows the time of day, so setting
+// the clock moves it; so does a switch off. A step that is backwards or
+// longer than 2 s counts as 0.1 s: see Played.) (The driver's BytesPlayed is
+// only logged, after the first requests: in the emulator it says 0.) The
+// decoder runs in an idle object above the display's tick, a frame at a time,
+// up to 2 s ahead of the device.
 //
 // The device is held only while playing (pause and stop let it go), so that
 // alarms still sound. If it does not take a chunk within 3 s of the engine's
@@ -29,6 +33,7 @@
 #include <e32std.h>
 #include <e32math.h>
 #include <eikenv.h>
+#include <e32hal.h>
 #include "psiamp.h"
 #include "psierr.h"                  // an error as words for a message (0.12: psion-core's)
 #include "paskinc.h"
@@ -509,6 +514,14 @@ CPaEngine* CPaEngine::NewL(RFs& aFs, MPaEngineObserver& aObserver)
 void CPaEngine::ConstructL()
 	{
 	CActiveScheduler::Add(this);
+	// (0.19) the tick's length (1/64 s): samples in one, and ticks in the
+	// longest step the clock is believed for (2 s) and in the engine's own
+	// (0.1 s)
+	TTimeIntervalMicroSeconds32 tick(15625);
+	UserHal::TickPeriod(tick);
+	iPerTick = tick.Int() / 125;
+	iMaxStep = 2000000 / tick.Int();
+	iOwnStep = 100000 / tick.Int();
 	iDec = CPaDecoder::NewL(iFs);
 	// (0.10) the ring is taken at Play and given back at Stop (Ring, Stop);
 	// the visualiser reads it too, so the second, 16-bit ring of 64 KB it
@@ -795,17 +808,21 @@ void CPaEngine::SeekMs(TInt aMs)
 	iObserver.EngineChanged();
 	}
 
+// (0.19) the samples heard. While playing, the clock is moved on by the ticks
+// since the last look (the timer looks every 0.1 s). Ticks that go backwards
+// or jump by more than 2 s are the time of day being set, or the machine
+// having been off: neither is sound heard
 TInt CPaEngine::Played() const
 	{
 	if (!iClockRunning)
 		return iClockSample;
-	TInt p;
-	TTime now;
-	now.UniversalTime();
-	TInt64 us = now.MicroSecondsFrom(iClockTime).Int64();
-	TInt64 s = us / TInt64(125);
-	p = iClockSample + s.GetTInt();
-	return p < iSubmitted ? p : iSubmitted;
+	TUint now = User::TickCount();
+	TUint step = now - iClockTick;
+	if (step > TUint(iMaxStep))                  // (backwards too: unsigned)
+		step = iOwnStep;
+	iClockTick = now;
+	iClockSample += TInt(step) * iPerTick;
+	return iClockSample < iSubmitted ? iClockSample : iSubmitted;
 	}
 
 TInt CPaEngine::PositionMs() const
@@ -834,7 +851,7 @@ void CPaEngine::Feed()
 		Mem::Copy(d + first, iRingA, n - first);
 	if (!iClockRunning)
 		{
-		iClockTime.UniversalTime();
+		iClockTick = User::TickCount();
 		iClockRunning = ETrue;
 		// (BytesPlayed counts from here)
 		iClockSample = iSubmitted;
@@ -950,8 +967,6 @@ void CPaEngine::DoTick()
 	{
 	if (iState != EPlaying)
 		return;
-	TTime now;
-	now.UniversalTime();
 	// the watchdog: a request the device does not take (in the timer's
 	// ticks: they stand still while the machine is off)
 	if (IsActive() && ++iRequestTicks > KPaWatchdogTicks)
@@ -960,7 +975,7 @@ void CPaEngine::DoTick()
 		GoSilent();
 		iSubmitted = heard;
 		iClockSample = heard;
-		iClockTime = now;
+		iClockTick = User::TickCount();
 		iClockRunning = ETrue;
 		}
 	if (iSilent)
@@ -968,7 +983,7 @@ void CPaEngine::DoTick()
 		// no device: the clock alone, with a device's second of buffer
 		if (!iClockRunning && iWritten > iSubmitted)
 			{
-			iClockTime = now;
+			iClockTick = User::TickCount();
 			iClockSample = iSubmitted;
 			iClockRunning = ETrue;
 			}

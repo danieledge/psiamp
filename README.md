@@ -17,6 +17,8 @@ UID 0x01000AFA (the recogniser PsiAmp.mdl: 0x01000AFB). Version 0.19 (not releas
 ## What's new in 0.19
 
 - Damaged and cut-off MP3 files are read safely.
+- Setting the clock while a track plays no longer moves the time.
+- Pause works after the clock is set back.
 
 ## What's new in 0.18
 

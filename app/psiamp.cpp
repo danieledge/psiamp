@@ -930,9 +930,10 @@ void CPaAppUi::PrevL()
 // the emulator sometimes delivers a key twice)
 TBool CPaAppUi::TooSoon()
 	{
-	TTime now;
-	now.UniversalTime();
-	TBool soon = now.MicroSecondsFrom(iLastToggle) < TTimeIntervalMicroSeconds(TInt64(400000));
+	// (0.19) in ticks (1/64 s), as unsigned: after the clock is set back the
+	// difference is large, not negative, and Pause is not refused
+	TUint now = User::TickCount();
+	TBool soon = now - iLastToggle < 26;
 	if (!soon)
 		iLastToggle = now;
 	return soon;
